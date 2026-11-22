@@ -1,0 +1,28 @@
+# SHARP Tracker ship box: collector + local SQLite + map, one process.
+# Installed by deploy/sbc/install.sh; settings live in /etc/sharp-tracker.env.
+
+[Unit]
+Description=SHARP Tracker (NMEA collector, map, forwarder)
+Wants=network-online.target time-sync.target
+After=network-online.target time-sync.target
+
+[Service]
+Type=simple
+User=sharp
+Group=sharp
+SupplementaryGroups=dialout
+WorkingDirectory=/var/lib/sharp-tracker
+EnvironmentFile=/etc/sharp-tracker.env
+ExecStart=/opt/sharp-tracker/.venv/bin/sharp-tracker --collect --host 0.0.0.0
+Restart=always
+RestartSec=5
+
+# Hardening: read-only system except the data directory.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/sharp-tracker
+
+[Install]
+WantedBy=multi-user.target
