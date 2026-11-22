@@ -27,6 +27,7 @@ def client(engine, monkeypatch, tmp_path):
     monkeypatch.delenv("TRACKER_INGEST_TOKEN", raising=False)
     monkeypatch.delenv("COLLECT", raising=False)
     monkeypatch.setattr(live, "STATIONS_CACHE_PATH", str(tmp_path / "stations.json"))
+    monkeypatch.setattr(live, "BASEMAP_DIR", str(tmp_path / "tiles"))
     live.reset_waypoints()
     with TestClient(live.app) as c:
         yield c
@@ -39,6 +40,43 @@ def test_web_app_serves_map_and_health(client):
     assert health["status"] == "ok"
     assert health["last_fix_received_at"] is None
     assert health["last_fix_age_seconds"] is None
+
+
+def test_no_local_basemap_by_default(client):
+    assert "<html lang=\"en\">" in client.get("/").text
+    assert client.get("/tiles/basemap.pmtiles").status_code == 404
+
+
+def test_local_basemap_served_with_range(client):
+    tiles = Path(live.BASEMAP_DIR)
+    tiles.mkdir()
+    (tiles / "basemap.pmtiles").write_bytes(bytes(range(256)) * 4)
+    assert '<html lang="en" data-local-basemap>' in client.get("/").text
+    r = client.get("/tiles/basemap.pmtiles", headers={"Range": "bytes=0-15"})
+    assert r.status_code == 206
+    assert r.content == bytes(range(16))
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/vendor/pmtiles.js",
+        "/vendor/protomaps-basemaps.js",
+        "/vendor/sprites/light.json",
+        "/vendor/sprites/light@2x.png",
+        # MapLibre requests glyphs by URL-encoded font stack.
+        "/vendor/fonts/Noto%20Sans%20Regular/0-255.pbf",
+        "/vendor/fonts/Noto%20Sans%20Medium/0-255.pbf",
+        "/vendor/fonts/Noto%20Sans%20Italic/0-255.pbf",
+    ],
+)
+def test_offline_map_assets_vendored(client, path):
+    assert client.get(path).status_code == 200
+
+
+def test_map_page_needs_no_external_fonts():
+    html = (Path(live.LIVE_DIR) / "index.html").read_text()
+    assert "demotiles.maplibre.org" not in html
 
 
 def test_health_reports_last_fix(client):

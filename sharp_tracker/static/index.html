@@ -6,6 +6,8 @@
 <title>SHARP Tracker — Live</title>
 <link href="/vendor/maplibre-gl.css" rel="stylesheet"/>
 <script src="/vendor/maplibre-gl.js"></script>
+<script src="/vendor/pmtiles.js"></script>
+<script src="/vendor/protomaps-basemaps.js"></script>
 <script src="/eta.js"></script>
 <style>
   html, body { margin: 0; height: 100%; font-family: -apple-system, system-ui, sans-serif; }
@@ -81,6 +83,16 @@ const SOURCES = {
     attribution: "OpenStreetMap contributors",
   },
 };
+// Offline vector basemap: a Protomaps PMTiles extract served by this app
+// (data-local-basemap is set server-side when BASEMAP_DIR has one). Glyphs and
+// sprites are vendored, so this basemap needs no internet at all.
+const LOCAL_BASEMAP = document.documentElement.hasAttribute("data-local-basemap");
+const ASSETS = location.origin + "/vendor";
+maplibregl.addProtocol("pmtiles", new pmtiles.Protocol().tile);
+const LOCAL = {
+  url: "pmtiles://" + location.origin + "/tiles/basemap.pmtiles",
+  attribution: "© OpenStreetMap contributors, Natural Earth, Protomaps",
+};
 const SEAMARKS = {
   tiles: ["https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png"],
   attribution: "OpenSeaMap contributors",
@@ -105,11 +117,15 @@ function graticuleFeatures(kind) {
 }
 
 function styleFor(base, seamarks) {
+  const local = base === "local";
   return {
     version: 8,
-    glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+    glyphs: ASSETS + "/fonts/{fontstack}/{range}.pbf",
+    ...(local ? { sprite: ASSETS + "/sprites/light" } : {}),
     sources: {
-      base: { type: "raster", tiles: SOURCES[base].tiles, attribution: SOURCES[base].attribution, tileSize: TILE_SIZE },
+      base: local
+        ? { type: "vector", url: LOCAL.url, attribution: LOCAL.attribution }
+        : { type: "raster", tiles: SOURCES[base].tiles, attribution: SOURCES[base].attribution, tileSize: TILE_SIZE },
       seamarks: { type: "raster", tiles: SEAMARKS.tiles, attribution: SEAMARKS.attribution, tileSize: TILE_SIZE },
       track: { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [] } } },
       wp_track: { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [] } } },
@@ -122,7 +138,9 @@ function styleFor(base, seamarks) {
       graticule_labels: { type: "geojson", data: graticuleFeatures("labels") },
     },
     layers: [
-      { id: "base", type: "raster", source: "base" },
+      ...(local
+        ? basemaps.layers("base", basemaps.namedFlavor("light"), { lang: "en" })
+        : [{ id: "base", type: "raster", source: "base" }]),
       { id: "seamarks", type: "raster", source: "seamarks", layout: { visibility: seamarks ? "visible" : "none" } },
       {
         id: "graticule", type: "line", source: "graticule",
@@ -173,9 +191,14 @@ let replaying = false;      // true while the initial position batch loads
 let followTarget = null;    // last point the camera centered on
 let hoverBound = false;
 
+const basemapSelect = document.getElementById("basemap");
+if (LOCAL_BASEMAP) {
+  basemapSelect.add(new Option("Local (offline)", "local", true, true), 0);
+}
+
 const map = new maplibregl.Map({
   container: "map",
-  style: styleFor("esri", true),
+  style: styleFor(basemapSelect.value, true),
   center: [-70.65, 41.55],   // Woods Hole, MA
   zoom: 8,
   attributionControl: { compact: true },
