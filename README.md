@@ -236,8 +236,9 @@ docker run --rm -v "$PWD/data/tiles:/out" protomaps/go-pmtiles \
 scp data/tiles/basemap.pmtiles <box>:/var/lib/sharp-tracker/tiles/   # then chown sharp:
 ```
 
-The bounding box covers the NES-LTER region with margin (about 340 MB at
-zoom 13; `--maxzoom=12` roughly quarters it); widen it for other cruises. Tile data is © OpenStreetMap contributors (ODbL).
+The bounding box covers the NES-LTER region with margin (336 MB at
+zoom 13, 157 MB with `--maxzoom=12`); widen it for other cruises. Tile data is
+© OpenStreetMap contributors (ODbL).
 
 This is a land/coastline map for situational awareness, not a nautical chart:
 it has no depths, aids to navigation or hazards. Navigate with the ship's own
