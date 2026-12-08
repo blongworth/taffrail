@@ -163,7 +163,9 @@ map at http://127.0.0.1:8090 keeps working with no internet connection.
 
 An always-on replacement for the ship laptop: one systemd service runs the
 collector, the local SQLite database and the map, and forwards to the shore
-server. Files are in `deploy/sbc/`.
+server. Files are in `deploy/sbc/`; `deploy/sbc/UBUNTU.md` is a step-by-step
+guide from a blank mini PC (Ubuntu Server LTS install, base configuration,
+tracker install).
 
 **Hardware/OS.** A Raspberry Pi 4/5 (2 GB+) or any small x86 box, running
 64-bit Raspberry Pi OS Lite, Debian 12+ or Ubuntu Server 24.04+ (system
