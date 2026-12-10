@@ -133,6 +133,14 @@ set `NMEA_SERIAL_PORT=/dev/sharp-gps`.
 basemap") to `/var/lib/sharp-tracker/tiles/` and
 `sudo chown sharp: /var/lib/sharp-tracker/tiles/basemap.pmtiles`.
 
+**HTTPS** (needed by the Garmin watch app). With the box's certificate from
+WHOI in `/etc/letsencrypt/live/<hostname>/`, set `TLS_HOSTNAME` (and
+`CLOUDFLARE_API_TOKEN` if its DNS is on Cloudflare) in
+`/etc/sharp-tracker.env`, then run
+`sudo /opt/sharp-tracker/deploy/sbc/setup_tls.sh`. README "HTTPS on the ship
+box" explains how one name follows the box from ship to ship. Afterwards use
+`https://` in the checks below.
+
 ## 7. Check it
 
 ```bash

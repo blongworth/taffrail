@@ -64,7 +64,9 @@ if [[ ! -e $ENV_FILE ]]; then
 fi
 
 echo "== systemd units"
-for unit in sharp-tracker.service sharp-tracker-backup.service sharp-tracker-backup.timer; do
+# The DNS units are installed (kept up to date) here but only enabled by setup_tls.sh.
+for unit in sharp-tracker.service sharp-tracker-backup.service sharp-tracker-backup.timer \
+            sharp-tracker-dns.service sharp-tracker-dns.timer; do
   install -m 644 "$APP_DIR/deploy/sbc/$unit" /etc/systemd/system/
 done
 systemctl daemon-reload
@@ -75,3 +77,4 @@ systemctl start sharp-tracker-backup.timer
 echo "== done"
 systemctl --no-pager --lines=5 status sharp-tracker.service || true
 echo "map: http://$(hostname).local:$(grep -E '^LIVE_PORT=' "$ENV_FILE" | cut -d= -f2 || echo 8090)"
+echo "HTTPS for the watch app: README \"HTTPS on the ship box\" (setup_tls.sh)"

@@ -246,6 +246,60 @@ This is a land/coastline map for situational awareness, not a nautical chart:
 it has no depths, aids to navigation or hazards. Navigate with the ship's own
 charts.
 
+### HTTPS on the ship box
+
+The watch app needs HTTPS (see "Garmin watch app"); the box serves plain HTTP
+until this is set up. Browsers work either way.
+
+**The idea:** a certificate belongs to a name, not an address. Each box gets
+one permanent name (`box1.tracker.example.org`), never a per-ship name, and
+keeps its certificate from ship to ship. Only the name's DNS answer changes
+with each ship's LAN address. Phones keep one Server URL,
+`https://box1.tracker.example.org:8090`, on every ship.
+
+**Certificate.** It comes through WHOI and must be on the box in
+`/etc/letsencrypt/live/<TLS_HOSTNAME>/` (`fullchain.pem`, `privkey.pem`).
+`setup_tls.sh` doesn't request one.
+
+**Set up** (once per box, after `install.sh` and after the certificate is in
+place):
+
+```bash
+sudoedit /etc/sharp-tracker.env      # TLS_HOSTNAME (+ CLOUDFLARE_API_TOKEN, see DNS)
+sudo /opt/sharp-tracker/deploy/sbc/setup_tls.sh
+curl https://box1.tracker.example.org:8090/health
+```
+
+`setup_tls.sh` copies the certificate where the `sharp` user can read it
+(`/var/lib/sharp-tracker/tls/`; certbot's copy is root-only), links
+`tls_deploy_hook.sh` into `/etc/letsencrypt/renewal-hooks/deploy/`, and adds
+`SSL_CERTFILE`/`SSL_KEYFILE` to the env file; the map is then `https://` only
+on `LIVE_PORT`. Re-running it is safe.
+
+**Renewal.** Whenever certbot renews the certificate, the deploy hook copies
+the new one and restarts the tracker. A renewal that doesn't go through certbot
+on the box (files copied in by hand) needs `setup_tls.sh` re-run. Renewal needs
+internet, so check the expiry before sailing (`sudo certbot certificates`, or
+`openssl x509 -enddate -noout -in /var/lib/sharp-tracker/tls/fullchain.pem`):
+a cruise longer than the days left needs a renewal in port.
+
+**DNS: the name must point at the box on each ship.**
+- *If the name's zone is on Cloudflare:* set `CLOUDFLARE_API_TOKEN` (limited
+  to that zone, *Zone: Read* and *DNS: Edit*) and `setup_tls.sh` enables
+  `sharp-tracker-dns.timer`, which publishes the box's current LAN address as
+  the name's A record at boot and every 15 min (`journalctl -u
+  sharp-tracker-dns`; set `DNS_LAN_IP` if detection picks the wrong address).
+- *Otherwise* (e.g. WHOI DNS), the record must be changed to the box's address
+  on each ship by whoever runs that DNS, or by ship IT locally.
+
+**At sea, the phone must resolve the name:**
+- *Ship with internet:* public DNS answers. Some routers drop public answers
+  that point at private addresses (DNS rebinding protection); ask ship IT to
+  allow the name.
+- *Ship without internet:* nothing public answers. Ask ship IT for a local DNS
+  record (name -> the box's address), or set the box's address as the phone's
+  WiFi DNS server and run a DNS server on the box (not set up here).
+
 ## Time to go / ETA
 
 The app computes distance, time to go (TTG) and ETA from the latest fix to a
@@ -470,7 +524,9 @@ phone, which fetches `/api/eta`. So:
 - the phone must be within Bluetooth range;
 - the phone must be able to reach the server;
 - Connect IQ expects **https**, which Railway provides. A plain-HTTP ship
-  server may be refused, especially on iOS ("Needs https://" on the watch).
+  server may be refused, especially on iOS ("Needs https://" on the watch);
+  set the ship box up for HTTPS ("HTTPS on the ship box") and use its
+  `https://<TLS_HOSTNAME>:8090` as the Server URL.
 
 The glance never fetches. It shows the last data the widget fetched, counted
 down, and dims it when the fix is more than 5 min old. While the widget is
@@ -568,5 +624,7 @@ ETA_PLANNED_SPEED_KN=       # unset: mean SOG; set to use a planned speed by def
 ETA_SOG_MINUTES=30          # window for the mean SOG
 STATIONS_CACHE_PATH=data/stations.json   # last fetched station list (offline fallback)
 BASEMAP_DIR=data/tiles      # holds basemap.pmtiles for the offline basemap
+SSL_CERTFILE=               # with SSL_KEYFILE: serve HTTPS on LIVE_PORT
+SSL_KEYFILE=
 LOG_LEVEL=INFO
 ```
