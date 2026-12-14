@@ -99,19 +99,33 @@ const SEAMARKS = {
 };
 const TRACK_LIMIT = 2000;
 
-// 1-degree reference grid over the NES-LTER region. Drawn in the same vector
-// pipeline as everything else, so any dot can be read against a known grid.
+// Where the map opens before the first fix: MAP_CENTER/MAP_ZOOM, set
+// server-side as data attributes (a world view if they are unset).
+const MAP_VIEW = (() => {
+  const d = document.documentElement.dataset;
+  const [lon, lat] = (d.mapCenter || "0,20").split(",").map(Number);
+  return { center: [lon, lat], zoom: Number(d.mapZoom || 2) };
+})();
+
+// 1-degree reference grid, 3 degrees each way around the map's opening
+// center. Drawn in the same vector pipeline as everything else, so any dot can
+// be read against a known grid.
 function graticuleFeatures(kind) {
   const out = { type: "FeatureCollection", features: [] };
-  for (let lon = -72; lon <= -69; lon++) {
+  const [lon0, lat0] = MAP_VIEW.center.map(Math.round);
+  const west = lon0 - 3.5, east = lon0 + 3.5;
+  const south = Math.max(lat0 - 3.5, -85), north = Math.min(lat0 + 3.5, 85);
+  const lonLabel = (lon) => Math.abs(lon) + "\u00b0" + (lon < 0 ? "W" : lon > 0 ? "E" : "");
+  const latLabel = (lat) => Math.abs(lat) + "\u00b0" + (lat < 0 ? "S" : lat > 0 ? "N" : "");
+  for (let lon = lon0 - 3; lon <= lon0 + 3; lon++) {
     out.features.push(kind === "lines"
-      ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[lon, 37.5], [lon, 43.5]] } }
-      : { type: "Feature", properties: { label: Math.abs(lon) + "\u00b0W" }, geometry: { type: "Point", coordinates: [lon, 43.35] } });
+      ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[lon, south], [lon, north]] } }
+      : { type: "Feature", properties: { label: lonLabel(lon) }, geometry: { type: "Point", coordinates: [lon, north - 0.15] } });
   }
-  for (let lat = 38; lat <= 43; lat++) {
+  for (let lat = Math.ceil(south); lat <= Math.floor(north); lat++) {
     out.features.push(kind === "lines"
-      ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[-72.5, lat], [-68.5, lat]] } }
-      : { type: "Feature", properties: { label: lat + "\u00b0N" }, geometry: { type: "Point", coordinates: [-72.35, lat] } });
+      ? { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [[west, lat], [east, lat]] } }
+      : { type: "Feature", properties: { label: latLabel(lat) }, geometry: { type: "Point", coordinates: [west + 0.15, lat] } });
   }
   return out;
 }
@@ -199,8 +213,8 @@ if (LOCAL_BASEMAP) {
 const map = new maplibregl.Map({
   container: "map",
   style: styleFor(basemapSelect.value, true),
-  center: [-70.65, 41.55],   // Woods Hole, MA
-  zoom: 8,
+  center: MAP_VIEW.center,
+  zoom: MAP_VIEW.zoom,
   attributionControl: { compact: true },
 });
 

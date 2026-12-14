@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import html
 import json
 import logging
 import math
@@ -61,6 +62,12 @@ BASEMAP_FILE = "basemap.pmtiles"
 ETA_DEFAULT_TARGET = os.getenv("ETA_DEFAULT_TARGET", "auto")  # "auto" or a station id
 ETA_PLANNED_SPEED_KN = os.getenv("ETA_PLANNED_SPEED_KN")  # unset: use recent mean SOG
 ETA_SOG_MINUTES = float(os.getenv("ETA_SOG_MINUTES", "30"))
+# Site settings for the pages: the name in the browser tab, and where the map
+# opens before the first fix ("lon,lat"; the default is a world view).
+TRACKER_TITLE = os.getenv("TRACKER_TITLE", "Taffrail")
+MAP_CENTER = os.getenv("MAP_CENTER", "0,20")
+MAP_ZOOM = os.getenv("MAP_ZOOM", "2")
+DEFAULT_MAP_VIEW = (0.0, 20.0, 2.0)
 
 
 @asynccontextmanager
@@ -77,7 +84,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Taffrail", lifespan=lifespan)
+app = FastAPI(title=TRACKER_TITLE, lifespan=lifespan)
 app.include_router(ingest_router)
 
 
@@ -211,13 +218,37 @@ def _local_basemap() -> Path | None:
     return path if path.is_file() else None
 
 
+def _map_view() -> tuple[float, float, float]:
+    """(lon, lat, zoom) from MAP_CENTER/MAP_ZOOM; a bad value warns and uses the world view."""
+    try:
+        lon, lat = (float(v) for v in MAP_CENTER.split(","))
+        zoom = float(MAP_ZOOM)
+    except ValueError:
+        LOG.warning("Bad MAP_CENTER=%r or MAP_ZOOM=%r; using a world view", MAP_CENTER, MAP_ZOOM)
+        return DEFAULT_MAP_VIEW
+    if not (-180 <= lon <= 180 and -90 <= lat <= 90 and 0 <= zoom <= 22):
+        LOG.warning("MAP_CENTER=%r or MAP_ZOOM=%r out of range; using a world view", MAP_CENTER, MAP_ZOOM)
+        return DEFAULT_MAP_VIEW
+    return lon, lat, zoom
+
+
+def _page(name: str) -> HTMLResponse:
+    """A static page with the site settings filled in: TRACKER_TITLE in its
+    <title>, and data attributes on <html> that the page's script reads."""
+    text = (LIVE_DIR / name).read_text(encoding="utf-8")
+    lon, lat, zoom = _map_view()
+    attrs = f' data-map-center="{lon},{lat}" data-map-zoom="{zoom}"'
+    if _local_basemap():
+        # Tells the map to offer (and default to) the offline basemap.
+        attrs += " data-local-basemap"
+    text = text.replace('<html lang="en">', f'<html lang="en"{attrs}>', 1)
+    text = text.replace("<title>Taffrail", "<title>" + html.escape(TRACKER_TITLE), 1)
+    return HTMLResponse(text)
+
+
 @app.get("/")
 def index() -> HTMLResponse:
-    html = (LIVE_DIR / "index.html").read_text(encoding="utf-8")
-    if _local_basemap():
-        # Tells the page to offer (and default to) the offline basemap.
-        html = html.replace('<html lang="en">', '<html lang="en" data-local-basemap>', 1)
-    return HTMLResponse(html)
+    return _page("index.html")
 
 
 @app.get(f"/tiles/{BASEMAP_FILE}")
@@ -261,8 +292,8 @@ def positions(
 
 
 @app.get("/eta")
-def eta_page() -> FileResponse:
-    return FileResponse(LIVE_DIR / "eta.html")
+def eta_page() -> HTMLResponse:
+    return _page("eta.html")
 
 
 @app.get("/eta.js")

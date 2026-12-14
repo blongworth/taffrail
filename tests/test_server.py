@@ -43,7 +43,8 @@ def test_web_app_serves_map_and_health(client):
 
 
 def test_no_local_basemap_by_default(client):
-    assert "<html lang=\"en\">" in client.get("/").text
+    html_tag = client.get("/").text.split("<html", 1)[1].split(">", 1)[0]
+    assert "data-local-basemap" not in html_tag
     assert client.get("/tiles/basemap.pmtiles").status_code == 404
 
 
@@ -51,10 +52,34 @@ def test_local_basemap_served_with_range(client):
     tiles = Path(live.BASEMAP_DIR)
     tiles.mkdir()
     (tiles / "basemap.pmtiles").write_bytes(bytes(range(256)) * 4)
-    assert '<html lang="en" data-local-basemap>' in client.get("/").text
+    assert "data-local-basemap>" in client.get("/").text
     r = client.get("/tiles/basemap.pmtiles", headers={"Range": "bytes=0-15"})
     assert r.status_code == 206
     assert r.content == bytes(range(16))
+
+
+def test_pages_default_to_world_view_and_taffrail_title(client):
+    for path in ("/", "/eta"):
+        page = client.get(path).text
+        assert 'data-map-center="0.0,20.0" data-map-zoom="2.0"' in page
+        assert "<title>Taffrail \u2014" in page
+
+
+def test_pages_use_site_title_and_map_center(client, monkeypatch):
+    monkeypatch.setattr(live, "TRACKER_TITLE", "R/V <Test> & Co")
+    monkeypatch.setattr(live, "MAP_CENTER", "-70.65, 41.55")
+    monkeypatch.setattr(live, "MAP_ZOOM", "8")
+    for path in ("/", "/eta"):
+        page = client.get(path).text
+        assert 'data-map-center="-70.65,41.55" data-map-zoom="8.0"' in page
+        assert "<title>R/V &lt;Test&gt; &amp; Co \u2014" in page
+
+
+@pytest.mark.parametrize(("center", "zoom"), [("nonsense", "8"), ("-70.65", "8"), ("-200,41", "8"), ("-70,41", "zoomy")])
+def test_bad_map_center_falls_back_to_world_view(client, monkeypatch, center, zoom):
+    monkeypatch.setattr(live, "MAP_CENTER", center)
+    monkeypatch.setattr(live, "MAP_ZOOM", zoom)
+    assert 'data-map-center="0.0,20.0" data-map-zoom="2.0"' in client.get("/").text
 
 
 @pytest.mark.parametrize(
