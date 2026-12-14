@@ -1,5 +1,5 @@
-// SHARP ETA: time to go / ETA to the next NES-LTER station (or a chosen
-// one) from the SHARP Tracker server's /api/eta, shown as a glance and a
+// Taffrail ETA: time to go / ETA to the next NES-LTER station (or a chosen
+// one) from the Taffrail server's /api/eta, shown as a glance and a
 // widget on a Forerunner 165.
 
 import Toybox.Application;
@@ -7,7 +7,7 @@ import Toybox.Lang;
 import Toybox.WatchUi;
 
 (:glance)
-class SharpEtaApp extends Application.AppBase {
+class TaffrailEtaApp extends Application.AppBase {
 
     function initialize() {
         AppBase.initialize();

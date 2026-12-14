@@ -1,4 +1,4 @@
-# SHARP ETA Connect IQ app. Needs the Connect IQ SDK (installed with Garmin's
+# Taffrail ETA Connect IQ app. Needs the Connect IQ SDK (installed with Garmin's
 # SDK Manager, which records the current SDK in current-sdk.cfg) plus the
 # fr165 device files, and a developer key (`make key`, once).
 
@@ -33,16 +33,16 @@ gen/DebugServer.mc: FORCE
 FORCE:
 
 # Debug build: uses $(SERVER) when no server URL is set.
-bin/sharp_eta.prg: $(SOURCES) | check-sdk
+bin/taffrail_eta.prg: $(SOURCES) | check-sdk
 	@mkdir -p bin
 	$(MONKEYC) -d $(DEVICE) -f monkey.jungle -o $@ -y "$(DEV_KEY)" -w
 
-build: bin/sharp_eta.prg
+build: bin/taffrail_eta.prg
 
 # Release build for sideloading (no debug server fallback).
 release: $(SOURCES) | check-sdk
 	@mkdir -p bin
-	$(MONKEYC) -d $(DEVICE) -f monkey.jungle -o bin/sharp_eta_release.prg -y "$(DEV_KEY)" -r -w
+	$(MONKEYC) -d $(DEVICE) -f monkey.jungle -o bin/taffrail_eta_release.prg -y "$(DEV_KEY)" -r -w
 
 # Start the Connect IQ simulator unless it is already running (matched by its
 # app path: a bare "simulator" pattern matches unrelated processes).
@@ -52,13 +52,13 @@ simulator:
 # Unit tests (source/test/) run inside the simulator.
 test: $(SOURCES) | check-sdk simulator
 	@mkdir -p bin
-	$(MONKEYC) -d $(DEVICE) -f monkey.jungle -o bin/sharp_eta_test.prg -y "$(DEV_KEY)" -t -w
+	$(MONKEYC) -d $(DEVICE) -f monkey.jungle -o bin/taffrail_eta_test.prg -y "$(DEV_KEY)" -t -w
 	@# monkeydo -t exits 1 even when every test passes: judge by the summary line.
-	@$(MONKEYDO) bin/sharp_eta_test.prg $(DEVICE) -t | tee bin/test.log; grep -q "^PASSED" bin/test.log
+	@$(MONKEYDO) bin/taffrail_eta_test.prg $(DEVICE) -t | tee bin/test.log; grep -q "^PASSED" bin/test.log
 
 # Run the app in the simulator (start the tracker on :8090 first).
-sim: bin/sharp_eta.prg simulator
-	$(MONKEYDO) bin/sharp_eta.prg $(DEVICE)
+sim: bin/taffrail_eta.prg simulator
+	$(MONKEYDO) bin/taffrail_eta.prg $(DEVICE)
 
 # One-time developer key, kept out of git (garmin/.gitignore).
 key:

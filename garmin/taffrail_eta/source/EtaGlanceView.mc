@@ -21,7 +21,7 @@ class EtaGlanceView extends WatchUi.GlanceView {
         var model = Application.Storage.getValue("eta") as Dictionary?;
         var stale = model == null || EtaModel.isStale(model["fixEpoch"], now, model["stale"]);
         dc.setColor(Graphics.COLOR_ORANGE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(0, 0, Graphics.FONT_GLANCE, "SHARP ETA", Graphics.TEXT_JUSTIFY_LEFT);
+        dc.drawText(0, 0, Graphics.FONT_GLANCE, "Taffrail ETA", Graphics.TEXT_JUSTIFY_LEFT);
         dc.setColor(stale ? Graphics.COLOR_LT_GRAY : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(0, dc.getHeight() / 2, Graphics.FONT_GLANCE, EtaModel.glanceLine(model, now),
             Graphics.TEXT_JUSTIFY_LEFT);

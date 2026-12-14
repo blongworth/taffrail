@@ -2,7 +2,7 @@
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
     <!-- Widget with a glance; minApiLevel 3.1.0 is the first with glances. -->
     <iq:application id="d3b7bb26f2834256bc95146a5fb60e0f" type="widget" name="@Strings.AppName"
-                    entry="SharpEtaApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.1.0">
+                    entry="TaffrailEtaApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.1.0">
         <iq:products>
             <iq:product id="fr165"/>
         </iq:products>

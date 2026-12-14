@@ -393,7 +393,7 @@ def test_eta_page_and_script_served(client):
 
 
 GARMIN_SAMPLE = (
-    Path(__file__).resolve().parents[1] / "garmin" / "sharp_eta" / "resources" / "jsonData" / "eta_sample.json"
+    Path(__file__).resolve().parents[1] / "garmin" / "taffrail_eta" / "resources" / "jsonData" / "eta_sample.json"
 )
 
 
