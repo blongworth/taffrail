@@ -53,7 +53,9 @@ def engine(request, tmp_path, monkeypatch):
             pytest.skip("TEST_DATABASE_URL not set (see compose.yaml)")
         monkeypatch.setenv("DATABASE_URL", url)
         db_module.get_engine.cache_clear()
-        db_module.metadata.drop_all(db_module.get_engine())
+        stale = db_module.get_engine()
+        db_module.metadata.drop_all(stale)
+        stale.dispose()
 
     db_module.get_engine.cache_clear()
     engine = db_module.get_engine()

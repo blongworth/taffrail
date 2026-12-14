@@ -11,6 +11,11 @@ from fastapi.testclient import TestClient
 from taffrail import collector, live
 from taffrail.db import get_forward_cursor, latest_positions, unsent_positions
 
+# The forwarder passes timeout= for real HTTP; TestClient ignores it and warns.
+ignore_testclient_timeout = pytest.mark.filterwarnings(
+    "ignore:You should not use the 'timeout' argument with the TestClient"
+)
+
 T0 = datetime(2026, 11, 15, 12, 35, 19, tzinfo=timezone.utc)
 
 
@@ -125,6 +130,7 @@ def test_tcp_loop_closes_window_while_fix_is_lost(engine, monkeypatch):
     assert "n=1 " in rows_before_close[0]["raw"]
 
 
+@ignore_testclient_timeout
 def test_averaged_rows_forward_through_real_api(engine, monkeypatch):
     monkeypatch.setattr(collector, "AVERAGE_SECONDS", 10)
     start = datetime(2026, 11, 15, 12, 0, 0, tzinfo=timezone.utc)
@@ -185,6 +191,7 @@ def test_forward_advances_cursor_only_on_success(engine, monkeypatch):
     assert session.posts[0]["headers"] == {"Authorization": "Bearer secret"}
 
 
+@ignore_testclient_timeout
 def test_forward_against_real_ingest_api(engine, monkeypatch):
     """Payload contract with the actual API. The in-process API shares the
     collector's database, so this checks acceptance, not a second copy."""
