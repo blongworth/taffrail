@@ -54,6 +54,7 @@ HTTP_TIMEOUT_SECONDS = 5
 NTP_TIMEOUT_SECONDS = 5  # below the watchdog timeout
 # Longest a UART read waits for data, so the loop (and the LED) runs at ~20 Hz.
 UART_POLL_SECONDS = 0.05
+UART_BUFFER_BYTES = 8192
 WIFI_CONNECT_TIMEOUT_SECONDS = 5  # below the watchdog timeout
 WIFI_RETRY_SECONDS = 30
 MAX_RETRY_SECONDS = 60
@@ -138,6 +139,19 @@ def sync_clock_ntp(pool):
 _last_wifi_attempt = None
 
 
+def disable_power_saving():
+    """Keep the radio awake. The CYW43's default power saving can stall a new
+    TCP connection past HTTP_TIMEOUT_SECONDS. No-op on CircuitPython versions
+    without wifi.radio.power_management."""
+    mode = getattr(getattr(wifi, "PowerManagement", None), "NONE", None)
+    if mode is None or not hasattr(wifi.radio, "power_management"):
+        return
+    try:
+        wifi.radio.power_management = mode
+    except Exception as exc:
+        print("Can't turn off WiFi power saving:", exc)
+
+
 def ensure_wifi():
     """True if connected. Otherwise tries to reconnect, at most every
     WIFI_RETRY_SECONDS and with a timeout below the watchdog's, so logging
@@ -159,6 +173,7 @@ def ensure_wifi():
     finally:
         feed_watchdog()
     print("Connected, IP:", wifi.radio.ipv4_address)
+    disable_power_saving()
     return True
 
 
@@ -207,13 +222,21 @@ def flush(session, pending):
         if not batch:
             break
         feed_watchdog()
+        started = time.monotonic()
+        cause = None
         try:
             error = send_batch(session, batch)
         except Exception as exc:
             error = repr(exc)
+            # adafruit_requests wraps the socket error (OutOfRetries from ...).
+            cause = getattr(exc, "__cause__", None) or getattr(exc, "__context__", None)
         feed_watchdog()
         if error:
-            print("Send failed:", error)
+            print(
+                "Send failed: {}{} after {:.1f} s".format(
+                    error, "" if cause is None else " from " + repr(cause), time.monotonic() - started
+                )
+            )
             return error
         pending.remove_newest(len(batch))
     return None
@@ -239,10 +262,13 @@ def run():
     clock_synced_at = None
     if ensure_wifi() and sync_clock_ntp(pool):
         clock_synced_at = time.monotonic()
+    disable_power_saving()  # also when CircuitPython connected before code.py ran
 
-    # A larger receive buffer (several seconds of NMEA) rides out slow sends.
+    # The receive buffer holds NMEA while a send blocks the loop: 8 KB is
+    # ~8 s at 9600 baud, past HTTP_TIMEOUT_SECONDS, so a stalled send costs
+    # no GPS samples.
     uart = busio.UART(
-        tx=None, rx=UART_RX, baudrate=BAUD, timeout=UART_POLL_SECONDS, receiver_buffer_size=2048
+        tx=None, rx=UART_RX, baudrate=BAUD, timeout=UART_POLL_SECONDS, receiver_buffer_size=UART_BUFFER_BYTES
     )
     fixes = FixFilter()
     averager = Averager(AVERAGE_SECONDS) if AVERAGE_SECONDS > 0 else None

@@ -5,6 +5,7 @@ Serves:
   GET  /track           -> Server-Sent Events stream of the latest position
   GET  /api/positions   -> initial position window for the track line
   GET  /api/waypoints   -> current NES-LTER stations
+  GET  /tiles/basemap.pmtiles -> offline basemap (Range requests), if BASEMAP_DIR has one
   GET  /api/eta         -> distance / time to go / ETA to a station, a point, or the predicted next station
   GET  /api/eta/stations -> the same for every station, nearest first
   GET  /eta             -> static page listing time to go
@@ -24,16 +25,16 @@ import logging
 import math
 import os
 import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
-from functools import lru_cache
 from io import StringIO
 from pathlib import Path
 from typing import Any, AsyncIterator
 
 import requests
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .api import router as ingest_router
@@ -49,6 +50,13 @@ LIVE_REFRESH_SECONDS = float(os.getenv("LIVE_REFRESH_SECONDS", "10"))
 # stamped at its midpoint, so ~3 windows avoids false alarms from one gap.
 STALE_AFTER_SECONDS = float(os.getenv("STALE_AFTER_SECONDS", "180"))
 WAYPOINTS_URL = "https://nes-lter-api.whoi.edu/api/stations/file.csv"
+# Last fetched station list, served when the NES-LTER API is unreachable.
+STATIONS_CACHE_PATH = os.getenv("STATIONS_CACHE_PATH", "data/stations.json")
+WAYPOINTS_RETRY_SECONDS = 600
+# Optional offline basemap (Protomaps PMTiles extract) for a ship with no
+# internet; see README "Offline basemap". Absent on Railway.
+BASEMAP_DIR = os.getenv("BASEMAP_DIR", "data/tiles")
+BASEMAP_FILE = "basemap.pmtiles"
 # /api/eta defaults when a client names no target or speed.
 ETA_DEFAULT_TARGET = os.getenv("ETA_DEFAULT_TARGET", "auto")  # "auto" or a station id
 ETA_PLANNED_SPEED_KN = os.getenv("ETA_PLANNED_SPEED_KN")  # unset: use recent mean SOG
@@ -120,9 +128,62 @@ def _float_or_none(value: str | None) -> float | None:
     return None if math.isnan(number) else number
 
 
-@lru_cache(maxsize=1)
+_waypoints: list[dict[str, Any]] | None = None  # last successful remote fetch
+_waypoints_retry_at = 0.0  # monotonic time before which the remote isn't retried
+_waypoints_lock = threading.Lock()
+
+
 def load_waypoints() -> list[dict[str, Any]]:
-    """Current NES-LTER station positions, cached for the process lifetime."""
+    """Current NES-LTER stations: fetched once, saved to STATIONS_CACHE_PATH.
+
+    Offline (a ship at sea), falls back to the last saved copy, or [] if
+    there is none, and retries the remote only every WAYPOINTS_RETRY_SECONDS
+    so requests don't each wait out the fetch timeout.
+    """
+    global _waypoints, _waypoints_retry_at
+    with _waypoints_lock:
+        if _waypoints is not None:
+            return _waypoints
+        if time.monotonic() < _waypoints_retry_at:
+            return _read_station_cache()
+        try:
+            stations = _fetch_waypoints()
+        except Exception as exc:
+            _waypoints_retry_at = time.monotonic() + WAYPOINTS_RETRY_SECONDS
+            LOG.warning("Station list fetch failed (%s); using %s", exc, STATIONS_CACHE_PATH)
+            return _read_station_cache()
+        _waypoints = stations
+        _write_station_cache(stations)
+        return stations
+
+
+def reset_waypoints() -> None:
+    """Forget the fetched station list and retry backoff (tests, reloads)."""
+    global _waypoints, _waypoints_retry_at
+    with _waypoints_lock:
+        _waypoints = None
+        _waypoints_retry_at = 0.0
+
+
+def _read_station_cache() -> list[dict[str, Any]]:
+    try:
+        return json.loads(Path(STATIONS_CACHE_PATH).read_text())
+    except (OSError, ValueError):
+        return []
+
+
+def _write_station_cache(stations: list[dict[str, Any]]) -> None:
+    path = Path(STATIONS_CACHE_PATH)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(json.dumps(stations))
+        tmp.replace(path)  # atomic: a power cut never leaves a half-written file
+    except OSError as exc:
+        LOG.warning("Could not save station list to %s: %s", path, exc)
+
+
+def _fetch_waypoints() -> list[dict[str, Any]]:
     response = requests.get(WAYPOINTS_URL, timeout=15)
     response.raise_for_status()
     stations = []
@@ -145,9 +206,27 @@ def load_waypoints() -> list[dict[str, Any]]:
     return sorted(stations, key=lambda w: (w["name"], w["station"]))
 
 
+def _local_basemap() -> Path | None:
+    path = Path(BASEMAP_DIR) / BASEMAP_FILE
+    return path if path.is_file() else None
+
+
 @app.get("/")
-def index() -> FileResponse:
-    return FileResponse(LIVE_DIR / "index.html")
+def index() -> HTMLResponse:
+    html = (LIVE_DIR / "index.html").read_text(encoding="utf-8")
+    if _local_basemap():
+        # Tells the page to offer (and default to) the offline basemap.
+        html = html.replace('<html lang="en">', '<html lang="en" data-local-basemap>', 1)
+    return HTMLResponse(html)
+
+
+@app.get(f"/tiles/{BASEMAP_FILE}")
+def basemap_tiles() -> FileResponse:
+    """The PMTiles archive; FileResponse serves the Range requests pmtiles.js makes."""
+    path = _local_basemap()
+    if path is None:
+        raise HTTPException(status_code=404, detail="No offline basemap installed")
+    return FileResponse(path, media_type="application/octet-stream")
 
 
 app.mount("/vendor", StaticFiles(directory=LIVE_DIR / "vendor"), name="vendor")

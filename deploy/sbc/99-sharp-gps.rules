@@ -1,0 +1,13 @@
+# Stable /dev/sharp-gps symlink for the USB-serial GPS, so NMEA_SERIAL_PORT
+# doesn't change when ttyUSB0/ttyACM0 numbering shifts.
+#
+# Find your adapter's IDs with the GPS plugged in:
+#   udevadm info --attribute-walk --name=/dev/ttyUSB0 | grep -E 'idVendor|idProduct|serial'
+# Fill them in below, then:
+#   sudo cp 99-sharp-gps.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload && sudo udevadm trigger
+#   ls -l /dev/sharp-gps
+#
+# Example values are an FTDI FT232R; replace them. Drop the ATTRS{serial}
+# match if only one adapter of this type is ever connected.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6001", ATTRS{serial}=="REPLACE_ME", SYMLINK+="sharp-gps", GROUP="dialout", MODE="0660"

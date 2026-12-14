@@ -159,6 +159,147 @@ uv run sharp-tracker --collect
 Set the same `TRACKER_INGEST_TOKEN` on the Railway web service. The ship-side
 map at http://127.0.0.1:8090 keeps working with no internet connection.
 
+## Ship box (Raspberry Pi / NUC)
+
+An always-on replacement for the ship laptop: one systemd service runs the
+collector, the local SQLite database and the map, and forwards to the shore
+server. Files are in `deploy/sbc/`; `deploy/sbc/UBUNTU.md` is a step-by-step
+guide from a blank mini PC (Ubuntu Server LTS install, base configuration,
+tracker install).
+
+**Hardware/OS.** A Raspberry Pi 4/5 (2 GB+) or any small x86 box, running
+64-bit Raspberry Pi OS Lite, Debian 12+ or Ubuntu Server 24.04+ (system
+`python3` must be 3.10 or newer). Prefer an SSD (USB or NVMe) over an SD card;
+otherwise use a high-endurance card. Cap the journal in
+`/etc/systemd/journald.conf` (e.g. `SystemMaxUse=200M`).
+
+**Clock.** `received_at`, the averaging windows and duplicate detection use the
+system clock, and a Pi 4 has no RTC (a Pi 5 has one, but it needs its battery).
+Point chrony/timesyncd at the ship's NTP server if it has one; otherwise fit an
+RTC. After a cold boot with no internet, check `timedatectl` before trusting
+`received_at`. Fix times parsed from NMEA are unaffected.
+
+**Install** (as root on the box; re-run to update):
+
+```bash
+git clone https://github.com/blongworth/sharp-tracker.git /tmp/sharp-tracker
+sudo /tmp/sharp-tracker/deploy/sbc/install.sh            # REF=<branch|tag> to pin
+sudoedit /etc/sharp-tracker.env                          # NMEA source, TRACKER_API_URL, token
+sudo systemctl restart sharp-tracker
+```
+
+`install.sh` creates a `sharp` system user (in `dialout` for serial GPS), puts
+the code and venv in `/opt/sharp-tracker` (uv lives in `sharp`'s home, not
+system-wide; the venv uses the system `python3`), keeps data in
+`/var/lib/sharp-tracker`, and installs `sharp-tracker.service` plus a daily
+backup timer. It never overwrites an existing `/etc/sharp-tracker.env`.
+
+For a USB-serial GPS, give it a stable name with `deploy/sbc/99-sharp-gps.rules`
+(instructions inside) and set `NMEA_SERIAL_PORT=/dev/sharp-gps`.
+
+**Operate.**
+
+```bash
+systemctl status sharp-tracker
+journalctl -u sharp-tracker -f
+curl http://localhost:8090/health
+```
+
+The map is at `http://<hostname>.local:8090` from the ship LAN (or the box's IP).
+`TRACKER_INGEST_TOKEN` also protects the box's own ingest endpoint on the LAN.
+
+**Backups.** `sharp-tracker-backup.timer` makes a WAL-safe copy daily into
+`/var/lib/sharp-tracker/backups/` (newest 30 kept; `systemctl start
+sharp-tracker-backup` for one now). To also copy to a USB stick, set
+`BACKUP_USB_DIR` in the env file and uncomment its `ReadWritePaths` line in the
+backup unit. Copy a backup off with `scp`, or use the commands in "Getting the
+log off the ship".
+
+**Offline.** The station list is saved to `STATIONS_CACHE_PATH` whenever the
+NES-LTER API is reachable and served from there when it isn't, so ETA keeps
+working at sea once the box has been online once. Add an offline basemap as
+below.
+
+### Offline basemap
+
+The online basemaps (Esri, OSM, seamarks) need internet. With a
+[Protomaps](https://docs.protomaps.com/) extract at
+`$BASEMAP_DIR/basemap.pmtiles`, the map offers "Local (offline)" and defaults
+to it; fonts and sprites are vendored in `sharp_tracker/static/vendor/`. Make
+the extract on a machine with internet, using the
+[pmtiles CLI](https://github.com/protomaps/go-pmtiles) or its Docker image,
+from a daily build listed at https://maps.protomaps.com/builds/:
+
+```bash
+mkdir -p data/tiles
+docker run --rm -v "$PWD/data/tiles:/out" protomaps/go-pmtiles \
+  extract https://build.protomaps.com/20261122.pmtiles /out/basemap.pmtiles \
+  --bbox=-76,36,-65,45 --maxzoom=13
+scp data/tiles/basemap.pmtiles <box>:/var/lib/sharp-tracker/tiles/   # then chown sharp:
+```
+
+The bounding box covers the NES-LTER region with margin (336 MB at
+zoom 13, 157 MB with `--maxzoom=12`); widen it for other cruises. Tile data is
+© OpenStreetMap contributors (ODbL).
+
+This is a land/coastline map for situational awareness, not a nautical chart:
+it has no depths, aids to navigation or hazards. Navigate with the ship's own
+charts.
+
+### HTTPS on the ship box
+
+The watch app needs HTTPS (see "Garmin watch app"); the box serves plain HTTP
+until this is set up. Browsers work either way.
+
+**The idea:** a certificate belongs to a name, not an address. Each box gets
+one permanent name (`box1.tracker.example.org`), never a per-ship name, and
+keeps its certificate from ship to ship. Only the name's DNS answer changes
+with each ship's LAN address. Phones keep one Server URL,
+`https://box1.tracker.example.org:8090`, on every ship.
+
+**Certificate.** It comes through WHOI and must be on the box in
+`/etc/letsencrypt/live/<TLS_HOSTNAME>/` (`fullchain.pem`, `privkey.pem`).
+`setup_tls.sh` doesn't request one.
+
+**Set up** (once per box, after `install.sh` and after the certificate is in
+place):
+
+```bash
+sudoedit /etc/sharp-tracker.env      # TLS_HOSTNAME (+ CLOUDFLARE_API_TOKEN, see DNS)
+sudo /opt/sharp-tracker/deploy/sbc/setup_tls.sh
+curl https://box1.tracker.example.org:8090/health
+```
+
+`setup_tls.sh` copies the certificate where the `sharp` user can read it
+(`/var/lib/sharp-tracker/tls/`; certbot's copy is root-only), links
+`tls_deploy_hook.sh` into `/etc/letsencrypt/renewal-hooks/deploy/`, and adds
+`SSL_CERTFILE`/`SSL_KEYFILE` to the env file; the map is then `https://` only
+on `LIVE_PORT`. Re-running it is safe.
+
+**Renewal.** Whenever certbot renews the certificate, the deploy hook copies
+the new one and restarts the tracker. A renewal that doesn't go through certbot
+on the box (files copied in by hand) needs `setup_tls.sh` re-run. Renewal needs
+internet, so check the expiry before sailing (`sudo certbot certificates`, or
+`openssl x509 -enddate -noout -in /var/lib/sharp-tracker/tls/fullchain.pem`):
+a cruise longer than the days left needs a renewal in port.
+
+**DNS: the name must point at the box on each ship.**
+- *If the name's zone is on Cloudflare:* set `CLOUDFLARE_API_TOKEN` (limited
+  to that zone, *Zone: Read* and *DNS: Edit*) and `setup_tls.sh` enables
+  `sharp-tracker-dns.timer`, which publishes the box's current LAN address as
+  the name's A record at boot and every 15 min (`journalctl -u
+  sharp-tracker-dns`; set `DNS_LAN_IP` if detection picks the wrong address).
+- *Otherwise* (e.g. WHOI DNS), the record must be changed to the box's address
+  on each ship by whoever runs that DNS, or by ship IT locally.
+
+**At sea, the phone must resolve the name:**
+- *Ship with internet:* public DNS answers. Some routers drop public answers
+  that point at private addresses (DNS rebinding protection); ask ship IT to
+  allow the name.
+- *Ship without internet:* nothing public answers. Ask ship IT for a local DNS
+  record (name -> the box's address), or set the box's address as the phone's
+  WiFi DNS server and run a DNS server on the box (not set up here).
+
 ## Time to go / ETA
 
 The app computes distance, time to go (TTG) and ETA from the latest fix to a
@@ -383,7 +524,9 @@ phone, which fetches `/api/eta`. So:
 - the phone must be within Bluetooth range;
 - the phone must be able to reach the server;
 - Connect IQ expects **https**, which Railway provides. A plain-HTTP ship
-  server may be refused, especially on iOS ("Needs https://" on the watch).
+  server may be refused, especially on iOS ("Needs https://" on the watch);
+  set the ship box up for HTTPS ("HTTPS on the ship box") and use its
+  `https://<TLS_HOSTNAME>:8090` as the Server URL.
 
 The glance never fetches. It shows the last data the widget fetched, counted
 down, and dims it when the fix is more than 5 min old. While the widget is
@@ -479,5 +622,9 @@ LIVE_REFRESH_SECONDS=10
 ETA_DEFAULT_TARGET=auto     # /api/eta target when none is given: auto or a station id
 ETA_PLANNED_SPEED_KN=       # unset: mean SOG; set to use a planned speed by default
 ETA_SOG_MINUTES=30          # window for the mean SOG
+STATIONS_CACHE_PATH=data/stations.json   # last fetched station list (offline fallback)
+BASEMAP_DIR=data/tiles      # holds basemap.pmtiles for the offline basemap
+SSL_CERTFILE=               # with SSL_KEYFILE: serve HTTPS on LIVE_PORT
+SSL_KEYFILE=
 LOG_LEVEL=INFO
 ```

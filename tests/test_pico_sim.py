@@ -54,6 +54,9 @@ class World:
         self.led: list[bool] = []  # every LED write
         self.posts: list[list[dict]] = []
         self.attempts = 0
+        self.stall = False  # sends time out after 5 s, wrapped like adafruit_requests does
+        self.uart_kwargs: dict = {}
+        self.radio = None
         self.hooks: dict[int, callable] = {}
 
     # time module
@@ -129,7 +132,7 @@ def install_stubs(monkeypatch, world: World):
         in_waiting = 256  # the fake clock advances per read, so always read
 
         def __init__(self, *a, **k):
-            pass
+            world.uart_kwargs = k
 
         def read(self, n):
             return world.uart_read(n)
@@ -162,6 +165,7 @@ def install_stubs(monkeypatch, world: World):
 
     class Radio:
         ipv4_address = "10.0.0.2"
+        power_management = "MIN"  # CircuitPython's default: power saving on
 
         @property
         def connected(self):
@@ -172,7 +176,12 @@ def install_stubs(monkeypatch, world: World):
             if not world.wifi_up:
                 raise ConnectionError("no AP")
 
-    module("wifi", radio=Radio())
+    world.radio = Radio()
+    module(
+        "wifi",
+        radio=world.radio,
+        PowerManagement=types.SimpleNamespace(MIN="MIN", MAX="MAX", NONE="NONE"),
+    )
     module("socketpool", SocketPool=lambda radio: object())
     module("ssl", create_default_context=lambda: object())
 
@@ -203,6 +212,12 @@ def install_stubs(monkeypatch, world: World):
             world.t += 0.5
             if not (world.wifi_up and world.server_up):
                 raise OSError("unreachable")
+            if world.stall:
+                world.t += 4.5
+                try:
+                    raise OSError(116)  # ETIMEDOUT
+                except OSError as exc:
+                    raise RuntimeError("Repeated socket failures") from exc
             if world.server_status != 201:
                 return Response(world.server_status)
             world.posts.append(json["positions"])
@@ -428,4 +443,22 @@ def test_network_errors_report_the_exception(run_firmware, capsys):
     world.hooks[30] = lambda w: setattr(w, "server_up", False)
     run_firmware(world, STATUS_SECONDS="60")
     out = capsys.readouterr().out
-    assert "Send failed: OSError('unreachable')" in out
+    assert "Send failed: OSError('unreachable') after 0.5 s" in out
+
+
+def test_stalled_sends_report_the_cause(run_firmware, capsys):
+    world = World(seconds=125)
+    world.hooks[30] = lambda w: setattr(w, "stall", True)
+    world.hooks[60] = lambda w: setattr(w, "stall", False)
+    run_firmware(world)
+    out = capsys.readouterr().out
+    assert "Send failed: RuntimeError('Repeated socket failures') from OSError(116) after 5.0 s" in out
+    # The UART buffer holds more NMEA (~8 s at 9600 baud) than a stalled send blocks the loop for.
+    assert world.uart_kwargs["receiver_buffer_size"] >= 8192
+    assert len(set(delivered(world))) >= 20  # everything caught up afterwards
+
+
+def test_wifi_power_saving_turned_off(run_firmware):
+    world = World(seconds=10)
+    run_firmware(world)
+    assert world.radio.power_management == "NONE"

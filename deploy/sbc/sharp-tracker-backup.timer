@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily SHARP Tracker database backup
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=10min
+# Run on the next boot if the box was off at the scheduled time.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -3,6 +3,9 @@
     sharp-tracker                     # map + ingest (shore/server laptop)
     sharp-tracker --collect           # also read NMEA, log locally, forward (ship)
     sharp-tracker --host 0.0.0.0      # reachable from other machines
+
+SSL_CERTFILE + SSL_KEYFILE (or --ssl-certfile/--ssl-keyfile) serve HTTPS instead
+of HTTP on the same port (the ship box: deploy/sbc/setup_tls.sh).
 """
 
 from __future__ import annotations
@@ -26,7 +29,19 @@ def main() -> None:
         action="store_true",
         help="also run the NMEA collector in this process (same as COLLECT=1)",
     )
+    parser.add_argument(
+        "--ssl-certfile",
+        default=os.getenv("SSL_CERTFILE") or None,
+        help="serve HTTPS with this certificate chain (PEM); needs --ssl-keyfile",
+    )
+    parser.add_argument(
+        "--ssl-keyfile",
+        default=os.getenv("SSL_KEYFILE") or None,
+        help="private key for --ssl-certfile (PEM)",
+    )
     args = parser.parse_args()
+    if bool(args.ssl_certfile) != bool(args.ssl_keyfile):
+        parser.error("set both SSL_CERTFILE and SSL_KEYFILE (or neither)")
 
     if args.collect:
         os.environ["COLLECT"] = "1"
@@ -35,7 +50,13 @@ def main() -> None:
         level=os.getenv("LOG_LEVEL", "INFO").upper(),
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    uvicorn.run("sharp_tracker.live:app", host=args.host, port=args.port)
+    uvicorn.run(
+        "sharp_tracker.live:app",
+        host=args.host,
+        port=args.port,
+        ssl_certfile=args.ssl_certfile,
+        ssl_keyfile=args.ssl_keyfile,
+    )
 
 
 if __name__ == "__main__":

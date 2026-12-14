@@ -1,0 +1,18 @@
+# Publish the box's current LAN address as TLS_HOSTNAME's A record (run by the .timer).
+# Enabled by setup_tls.sh; harmless failures at sea are retried by the timer.
+
+[Unit]
+Description=Point the SHARP Tracker HTTPS name at this box's LAN address
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sharp
+Group=sharp
+EnvironmentFile=/etc/sharp-tracker.env
+ExecStart=/opt/sharp-tracker/.venv/bin/python /opt/sharp-tracker/deploy/sbc/update_dns.py
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes

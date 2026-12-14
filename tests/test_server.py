@@ -23,11 +23,15 @@ FIX = {
 
 
 @pytest.fixture
-def client(engine, monkeypatch):
+def client(engine, monkeypatch, tmp_path):
     monkeypatch.delenv("TRACKER_INGEST_TOKEN", raising=False)
     monkeypatch.delenv("COLLECT", raising=False)
+    monkeypatch.setattr(live, "STATIONS_CACHE_PATH", str(tmp_path / "stations.json"))
+    monkeypatch.setattr(live, "BASEMAP_DIR", str(tmp_path / "tiles"))
+    live.reset_waypoints()
     with TestClient(live.app) as c:
         yield c
+    live.reset_waypoints()
 
 
 def test_web_app_serves_map_and_health(client):
@@ -36,6 +40,43 @@ def test_web_app_serves_map_and_health(client):
     assert health["status"] == "ok"
     assert health["last_fix_received_at"] is None
     assert health["last_fix_age_seconds"] is None
+
+
+def test_no_local_basemap_by_default(client):
+    assert "<html lang=\"en\">" in client.get("/").text
+    assert client.get("/tiles/basemap.pmtiles").status_code == 404
+
+
+def test_local_basemap_served_with_range(client):
+    tiles = Path(live.BASEMAP_DIR)
+    tiles.mkdir()
+    (tiles / "basemap.pmtiles").write_bytes(bytes(range(256)) * 4)
+    assert '<html lang="en" data-local-basemap>' in client.get("/").text
+    r = client.get("/tiles/basemap.pmtiles", headers={"Range": "bytes=0-15"})
+    assert r.status_code == 206
+    assert r.content == bytes(range(16))
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/vendor/pmtiles.js",
+        "/vendor/protomaps-basemaps.js",
+        "/vendor/sprites/light.json",
+        "/vendor/sprites/light@2x.png",
+        # MapLibre requests glyphs by URL-encoded font stack.
+        "/vendor/fonts/Noto%20Sans%20Regular/0-255.pbf",
+        "/vendor/fonts/Noto%20Sans%20Medium/0-255.pbf",
+        "/vendor/fonts/Noto%20Sans%20Italic/0-255.pbf",
+    ],
+)
+def test_offline_map_assets_vendored(client, path):
+    assert client.get(path).status_code == 200
+
+
+def test_map_page_needs_no_external_fonts():
+    html = (Path(live.LIVE_DIR) / "index.html").read_text()
+    assert "demotiles.maplibre.org" not in html
 
 
 def test_health_reports_last_fix(client):
@@ -74,34 +115,34 @@ def test_api_positions_window_and_format(client):
 
 
 def test_waypoints_empty_when_remote_unreachable(client, monkeypatch):
+    monkeypatch.setattr(live.requests, "get", _offline)
+    assert client.get("/api/waypoints").json() == []
+
+
+WAYPOINTS_CSV = (
+    "stationfullname,station,startDate,endDate,decimalLatitude,decimalLongitude,depth_m\n"
+    "LTER2 ,L2  ,2018-01-01,current,41.03,-70.88,40.0\n"
+    "LTER1,L1,2018-01-01,current,41.1967,-70.8833,NaN\n"
+    "LTER1,L1old,2010-01-01,2017-12-31,41.0,-70.0,10\n"
+    "LTER9,L9,2018-01-01,current,NaN,-70.0,10\n"
+)
+
+
+class WaypointsResp:
+    text = WAYPOINTS_CSV
+
+    def raise_for_status(self):
+        pass
+
+
+def _offline(*args, **kwargs):
     import requests
 
-    def boom(*args, **kwargs):
-        raise requests.ConnectionError("offline")
-
-    live.load_waypoints.cache_clear()
-    monkeypatch.setattr(live.requests, "get", boom)
-    assert client.get("/api/waypoints").json() == []
-    live.load_waypoints.cache_clear()
+    raise requests.ConnectionError("offline")
 
 
 def test_waypoints_parsed_from_csv(client, monkeypatch):
-    csv_text = (
-        "stationfullname,station,startDate,endDate,decimalLatitude,decimalLongitude,depth_m\n"
-        "LTER2 ,L2  ,2018-01-01,current,41.03,-70.88,40.0\n"
-        "LTER1,L1,2018-01-01,current,41.1967,-70.8833,NaN\n"
-        "LTER1,L1old,2010-01-01,2017-12-31,41.0,-70.0,10\n"
-        "LTER9,L9,2018-01-01,current,NaN,-70.0,10\n"
-    )
-
-    class Resp:
-        text = csv_text
-
-        def raise_for_status(self):
-            pass
-
-    live.load_waypoints.cache_clear()
-    monkeypatch.setattr(live.requests, "get", lambda *a, **k: Resp())
+    monkeypatch.setattr(live.requests, "get", lambda *a, **k: WaypointsResp())
     assert client.get("/api/waypoints").json() == [
         {
             "station": "L1",
@@ -118,7 +159,34 @@ def test_waypoints_parsed_from_csv(client, monkeypatch):
             "depth_m": 40.0,
         },
     ]
-    live.load_waypoints.cache_clear()
+
+
+def test_waypoints_served_from_saved_copy_when_offline(client, monkeypatch):
+    monkeypatch.setattr(live.requests, "get", lambda *a, **k: WaypointsResp())
+    online = client.get("/api/waypoints").json()
+    assert [w["station"] for w in online] == ["L1", "L2"]
+    assert json.loads(Path(live.STATIONS_CACHE_PATH).read_text()) == online
+
+    live.reset_waypoints()  # e.g. the ship box rebooted at sea
+    monkeypatch.setattr(live.requests, "get", _offline)
+    assert client.get("/api/waypoints").json() == online
+
+
+def test_waypoints_offline_retry_backoff(client, monkeypatch):
+    calls = []
+
+    def offline(*args, **kwargs):
+        calls.append(1)
+        _offline()
+
+    monkeypatch.setattr(live.requests, "get", offline)
+    client.get("/api/waypoints")
+    client.get("/api/waypoints")
+    assert len(calls) == 1  # second request didn't wait on the remote again
+
+    monkeypatch.setattr(live, "_waypoints_retry_at", 0.0)  # backoff expired
+    monkeypatch.setattr(live.requests, "get", lambda *a, **k: WaypointsResp())
+    assert len(client.get("/api/waypoints").json()) == 2
 
 
 def test_batch_ingest_on_web_app(client):
