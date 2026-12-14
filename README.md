@@ -1,4 +1,4 @@
-# SHARP Tracker
+# Taffrail
 
 Python app to read NMEA position sentences from a TCP or serial source, ingest positions over HTTP, store them in SQLite/Postgres, and display them in a live MapLibre map.
 
@@ -34,14 +34,14 @@ pip install -e .
 One command runs everything in one process:
 
 ```bash
-uv run sharp-tracker --collect     # read NMEA, log locally, serve the map at http://127.0.0.1:8090
-uv run sharp-tracker               # map + ingest only (a shore/server machine)
-uv run sharp-tracker --host 0.0.0.0 --port 8090   # reachable from other machines
+uv run taffrail --collect     # read NMEA, log locally, serve the map at http://127.0.0.1:8090
+uv run taffrail               # map + ingest only (a shore/server machine)
+uv run taffrail --host 0.0.0.0 --port 8090   # reachable from other machines
 ```
 
 `--collect` (or `COLLECT=1`) runs the NMEA collector in a background thread. It
 logs every fix to the local database; if `TRACKER_API_URL` is set it also
-forwards them to another instance's ingest endpoint. `sharp-tracker-collector`
+forwards them to another instance's ingest endpoint. `taffrail-collector`
 runs the collector alone, without the map.
 
 Endpoints: `GET /` (map), `GET /track` (SSE stream, `LIVE_REFRESH_SECONDS`,
@@ -74,7 +74,7 @@ clock (12:00:00–12:00:59, 12:01:00–…), and store or send one fix per windo
 - A GGA/RMC pair for the same second counts once.
 
 `AVERAGE_SECONDS=0` stores every fix as received. The averaging code is
-`sharp_tracker/averaging.py`; the Pico runs the same file.
+`taffrail/averaging.py`; the Pico runs the same file.
 
 Because fixes now arrive once a minute, the map flags the feed stale only when
 the newest fix is older than `STALE_AFTER_SECONDS` (default 180, about three
@@ -91,23 +91,23 @@ the cloud". For quick tests, set `AVERAGE_SECONDS=10` so a fix appears every
 ```bash
 uv run python scripts/simulate_nmea_source.py --port 4000                          # terminal 1
 NMEA_SOURCE=tcp NMEA_HOST=127.0.0.1 NMEA_PORT=4000 AVERAGE_SECONDS=10 \
-  uv run sharp-tracker --collect                                                    # terminal 2
+  uv run taffrail --collect                                                         # terminal 2
 open http://127.0.0.1:8090
 ```
 
 **One laptop, USB GPS:** `NMEA_SOURCE=serial NMEA_SERIAL_PORT=/dev/tty.usbserial-XXXX
-NMEA_SERIAL_BAUD=9600 uv run sharp-tracker --collect` (many modern GPS modules
+NMEA_SERIAL_BAUD=9600 uv run taffrail --collect` (many modern GPS modules
 default to 9600 baud; marine NMEA 0183 is usually 4800).
 
 **Ship and shore on two laptops** (same LAN or WiFi):
 
 ```bash
 # shore laptop: find its address with `ipconfig getifaddr en0` (macOS)
-TRACKER_INGEST_TOKEN=test-token uv run sharp-tracker --host 0.0.0.0
+TRACKER_INGEST_TOKEN=test-token uv run taffrail --host 0.0.0.0
 # ship laptop
 NMEA_SOURCE=tcp NMEA_HOST=127.0.0.1 NMEA_PORT=4000 AVERAGE_SECONDS=10 \
   TRACKER_API_URL=http://<shore-ip>:8090 TRACKER_INGEST_TOKEN=test-token \
-  uv run sharp-tracker --collect
+  uv run taffrail --collect
 ```
 
 macOS may ask the shore laptop to allow incoming connections. Each laptop has
@@ -142,7 +142,7 @@ export NMEA_HOST=192.168.20.215
 export NMEA_PORT=4000
 export TRACKER_API_URL=https://your-railway-web-service.up.railway.app
 export TRACKER_INGEST_TOKEN=change-me
-uv run sharp-tracker --collect
+uv run taffrail --collect
 ```
 
 or serial:
@@ -153,7 +153,7 @@ export NMEA_SERIAL_PORT=/dev/ttyUSB0        # macOS often uses /dev/tty.usbseria
 export NMEA_SERIAL_BAUD=4800                # common NMEA default; some devices use 38400
 export TRACKER_API_URL=https://your-railway-web-service.up.railway.app
 export TRACKER_INGEST_TOKEN=change-me
-uv run sharp-tracker --collect
+uv run taffrail --collect
 ```
 
 Set the same `TRACKER_INGEST_TOKEN` on the Railway web service. The ship-side
@@ -182,35 +182,35 @@ RTC. After a cold boot with no internet, check `timedatectl` before trusting
 **Install** (as root on the box; re-run to update):
 
 ```bash
-git clone https://github.com/blongworth/sharp-tracker.git /tmp/sharp-tracker
-sudo /tmp/sharp-tracker/deploy/sbc/install.sh            # REF=<branch|tag> to pin
-sudoedit /etc/sharp-tracker.env                          # NMEA source, TRACKER_API_URL, token
-sudo systemctl restart sharp-tracker
+git clone https://github.com/blongworth/taffrail.git /tmp/taffrail
+sudo /tmp/taffrail/deploy/sbc/install.sh            # REF=<branch|tag> to pin
+sudoedit /etc/taffrail.env                          # NMEA source, TRACKER_API_URL, token
+sudo systemctl restart taffrail
 ```
 
-`install.sh` creates a `sharp` system user (in `dialout` for serial GPS), puts
-the code and venv in `/opt/sharp-tracker` (uv lives in `sharp`'s home, not
+`install.sh` creates a `taffrail` system user (in `dialout` for serial GPS), puts
+the code and venv in `/opt/taffrail` (uv lives in `taffrail`'s home, not
 system-wide; the venv uses the system `python3`), keeps data in
-`/var/lib/sharp-tracker`, and installs `sharp-tracker.service` plus a daily
-backup timer. It never overwrites an existing `/etc/sharp-tracker.env`.
+`/var/lib/taffrail`, and installs `taffrail.service` plus a daily
+backup timer. It never overwrites an existing `/etc/taffrail.env`.
 
-For a USB-serial GPS, give it a stable name with `deploy/sbc/99-sharp-gps.rules`
-(instructions inside) and set `NMEA_SERIAL_PORT=/dev/sharp-gps`.
+For a USB-serial GPS, give it a stable name with `deploy/sbc/99-taffrail-gps.rules`
+(instructions inside) and set `NMEA_SERIAL_PORT=/dev/taffrail-gps`.
 
 **Operate.**
 
 ```bash
-systemctl status sharp-tracker
-journalctl -u sharp-tracker -f
+systemctl status taffrail
+journalctl -u taffrail -f
 curl http://localhost:8090/health
 ```
 
 The map is at `http://<hostname>.local:8090` from the ship LAN (or the box's IP).
 `TRACKER_INGEST_TOKEN` also protects the box's own ingest endpoint on the LAN.
 
-**Backups.** `sharp-tracker-backup.timer` makes a WAL-safe copy daily into
-`/var/lib/sharp-tracker/backups/` (newest 30 kept; `systemctl start
-sharp-tracker-backup` for one now). To also copy to a USB stick, set
+**Backups.** `taffrail-backup.timer` makes a WAL-safe copy daily into
+`/var/lib/taffrail/backups/` (newest 30 kept; `systemctl start
+taffrail-backup` for one now). To also copy to a USB stick, set
 `BACKUP_USB_DIR` in the env file and uncomment its `ReadWritePaths` line in the
 backup unit. Copy a backup off with `scp`, or use the commands in "Getting the
 log off the ship".
@@ -225,7 +225,7 @@ below.
 The online basemaps (Esri, OSM, seamarks) need internet. With a
 [Protomaps](https://docs.protomaps.com/) extract at
 `$BASEMAP_DIR/basemap.pmtiles`, the map offers "Local (offline)" and defaults
-to it; fonts and sprites are vendored in `sharp_tracker/static/vendor/`. Make
+to it; fonts and sprites are vendored in `taffrail/static/vendor/`. Make
 the extract on a machine with internet, using the
 [pmtiles CLI](https://github.com/protomaps/go-pmtiles) or its Docker image,
 from a daily build listed at https://maps.protomaps.com/builds/:
@@ -235,7 +235,7 @@ mkdir -p data/tiles
 docker run --rm -v "$PWD/data/tiles:/out" protomaps/go-pmtiles \
   extract https://build.protomaps.com/20261122.pmtiles /out/basemap.pmtiles \
   --bbox=-76,36,-65,45 --maxzoom=13
-scp data/tiles/basemap.pmtiles <box>:/var/lib/sharp-tracker/tiles/   # then chown sharp:
+scp data/tiles/basemap.pmtiles <box>:/var/lib/taffrail/tiles/   # then chown taffrail:
 ```
 
 The bounding box covers the NES-LTER region with margin (336 MB at
@@ -265,13 +265,13 @@ with each ship's LAN address. Phones keep one Server URL,
 place):
 
 ```bash
-sudoedit /etc/sharp-tracker.env      # TLS_HOSTNAME (+ CLOUDFLARE_API_TOKEN, see DNS)
-sudo /opt/sharp-tracker/deploy/sbc/setup_tls.sh
+sudoedit /etc/taffrail.env      # TLS_HOSTNAME (+ CLOUDFLARE_API_TOKEN, see DNS)
+sudo /opt/taffrail/deploy/sbc/setup_tls.sh
 curl https://box1.tracker.example.org:8090/health
 ```
 
-`setup_tls.sh` copies the certificate where the `sharp` user can read it
-(`/var/lib/sharp-tracker/tls/`; certbot's copy is root-only), links
+`setup_tls.sh` copies the certificate where the `taffrail` user can read it
+(`/var/lib/taffrail/tls/`; certbot's copy is root-only), links
 `tls_deploy_hook.sh` into `/etc/letsencrypt/renewal-hooks/deploy/`, and adds
 `SSL_CERTFILE`/`SSL_KEYFILE` to the env file; the map is then `https://` only
 on `LIVE_PORT`. Re-running it is safe.
@@ -280,15 +280,15 @@ on `LIVE_PORT`. Re-running it is safe.
 the new one and restarts the tracker. A renewal that doesn't go through certbot
 on the box (files copied in by hand) needs `setup_tls.sh` re-run. Renewal needs
 internet, so check the expiry before sailing (`sudo certbot certificates`, or
-`openssl x509 -enddate -noout -in /var/lib/sharp-tracker/tls/fullchain.pem`):
+`openssl x509 -enddate -noout -in /var/lib/taffrail/tls/fullchain.pem`):
 a cruise longer than the days left needs a renewal in port.
 
 **DNS: the name must point at the box on each ship.**
 - *If the name's zone is on Cloudflare:* set `CLOUDFLARE_API_TOKEN` (limited
   to that zone, *Zone: Read* and *DNS: Edit*) and `setup_tls.sh` enables
-  `sharp-tracker-dns.timer`, which publishes the box's current LAN address as
+  `taffrail-dns.timer`, which publishes the box's current LAN address as
   the name's A record at boot and every 15 min (`journalctl -u
-  sharp-tracker-dns`; set `DNS_LAN_IP` if detection picks the wrong address).
+  taffrail-dns`; set `DNS_LAN_IP` if detection picks the wrong address).
 - *Otherwise* (e.g. WHOI DNS), the record must be changed to the box's address
   on each ship by whoever runs that DNS, or by ship IT locally.
 
@@ -353,7 +353,7 @@ unknown:
 `firmware/pico_nmea_tracker/` is an alternative to running the Python collector on a
 shipboard laptop/Raspberry Pi: a Raspberry Pi **Pico W** (or Pico 2 W — WiFi is
 required) wired directly to the NMEA source reads sentences over UART and posts
-parsed positions straight to the ingest API, same as `sharp_tracker.collector` does.
+parsed positions straight to the ingest API, same as `taffrail.collector` does.
 It does not talk to Postgres directly — like the desktop collector, it authenticates
 to the ingest API with `TRACKER_INGEST_TOKEN` and lets that service own the database
 connection, so no DB credentials ever live on the field device.
@@ -389,7 +389,7 @@ see [`hardware/pico_enclosure/`](hardware/pico_enclosure/README.md).
    install the libraries in `firmware/pico_nmea_tracker/requirements.txt` into
    `CIRCUITPY/lib/`, choosing the builds that match the board's CircuitPython
    version and adding their dependencies (`adafruit_connection_manager`). It then
-   copies `nmea_min.py`, `fixes.py`, `sharp_tracker/averaging.py` (shared with the
+   copies `nmea_min.py`, `fixes.py`, `taffrail/averaging.py` (shared with the
    desktop collector), and `code.py` (last, because CircuitPython reloads on every
    write), skipping files that haven't changed. Re-run it after any firmware change;
    `--skip-libs` copies only the firmware files and works offline.
@@ -474,7 +474,7 @@ The onboard LED (only visible with the lid off) shows the most severe problem:
 ### Bench test on hardware
 
 1. On a laptop on the same WiFi: `TRACKER_INGEST_TOKEN=test-token uv run
-   sharp-tracker --host 0.0.0.0` (see "Run without Railway").
+   taffrail --host 0.0.0.0` (see "Run without Railway").
 2. In `settings.toml`: `TRACKER_API_URL = "http://<laptop-ip>:8090"` (plain HTTP
    is fine on a LAN), the same token, `AVERAGE_SECONDS = "10"` for quick
    feedback, `NMEA_SERIAL_BAUD` to match the GPS, and `WATCHDOG_SECONDS = "0"`
@@ -511,7 +511,7 @@ a smoke test on a real board before deploying.
 
 ## Garmin watch app (Connect IQ, Forerunner 165)
 
-`garmin/sharp_eta/` is a Connect IQ widget with a glance. It shows the target,
+`garmin/taffrail_eta/` is a Connect IQ widget with a glance. It shows the target,
 TTG, ETA (local), distance and fix age. Between fixes it re-estimates every
 second: the distance shrinks at the VMG from the last fix, and TTG is that
 distance at the speed basis, so off course it counts down slower than the
@@ -540,11 +540,11 @@ default. It never fetches more often than every 10 s or less often than every
 installed with Garmin's SDK Manager (Garmin account required):
 
 ```bash
-cd garmin/sharp_eta
+cd garmin/taffrail_eta
 make key        # once: developer key in garmin/ (gitignored)
 make test       # Monkey C unit tests in the simulator
 make sim        # run in the simulator against http://localhost:8090
-make release    # bin/sharp_eta_release.prg for the watch
+make release    # bin/taffrail_eta_release.prg for the watch
 ```
 
 `make sim SERVER=http://localhost:8091` points the debug build at another
@@ -552,7 +552,7 @@ port. If the watch shows "Needs https://", turn off **Settings → Use Device
 HTTPS Requirements** in the simulator to allow a plain-HTTP local server.
 
 **Install on the watch.**
-1. Copy `bin/sharp_eta_release.prg` to the watch's `GARMIN/APPS` folder over
+1. Copy `bin/taffrail_eta_release.prg` to the watch's `GARMIN/APPS` folder over
    USB. On macOS, use Garmin Express or OpenMTP to see the watch's files.
 2. In Garmin Connect on the phone, set the app's **Server URL** (e.g.
    `https://your-app.up.railway.app`) and optionally a planned speed.
@@ -576,12 +576,12 @@ For Railway, attach Postgres. Railway will provide `DATABASE_URL`; the app autom
 ```bash
 uv run pytest                                   # SQLite; Postgres variants are skipped
 docker compose up -d --wait postgres            # throwaway local Postgres (compose.yaml)
-TEST_DATABASE_URL=postgresql://sharp:sharp@127.0.0.1:5432/sharp_tracker_test uv run pytest
+TEST_DATABASE_URL=postgresql://taffrail:taffrail@127.0.0.1:5432/taffrail_test uv run pytest
 ```
 
 The compose database is also handy for running the app against Postgres the
 way Railway does:
-`DATABASE_URL=postgresql://sharp:sharp@127.0.0.1:5432/sharp_tracker uv run sharp-tracker`.
+`DATABASE_URL=postgresql://taffrail:taffrail@127.0.0.1:5432/taffrail uv run taffrail`.
 Tests drop all tables in `TEST_DATABASE_URL`, so it must be a localhost database
 with `test` in its name.
 
