@@ -107,6 +107,7 @@ def get_engine() -> Engine:
         with engine.begin() as conn:
             conn.execute(_CREATE_UNIQUE_FIX_INDEX)
     except IntegrityError as exc:
+        engine.dispose()
         raise RuntimeError(
             f"Cannot create {UNIQUE_FIX_INDEX}: the positions table already contains "
             "duplicate (received_at, raw) rows. Delete the duplicates (keeping the lowest id) and restart."

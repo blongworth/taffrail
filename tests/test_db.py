@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -162,6 +163,17 @@ CREATE TABLE positions (
 LEGACY_ROW = "INSERT INTO positions (received_at, latitude, longitude, raw) VALUES ('2026-11-15 12:35:01.000000', 41.5, -70.6, '$X')"
 
 
+@contextmanager
+def _connect(path):
+    """sqlite3's own `with` commits but leaves the connection open; also close it."""
+    conn = sqlite3.connect(path)
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
+
+
 @pytest.fixture
 def legacy_db(tmp_path, monkeypatch):
     """A DB file created by the pre-index schema; returns a function to open it."""
@@ -170,22 +182,24 @@ def legacy_db(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_PATH", str(path))
     db.get_engine.cache_clear()
     yield path
+    if db.get_engine.cache_info().currsize:
+        db.get_engine().dispose()
     db.get_engine.cache_clear()
 
 
 def test_sqlite_uses_wal(legacy_db):
     db.get_engine()
-    with sqlite3.connect(legacy_db) as conn:
+    with _connect(legacy_db) as conn:
         assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
 
 
 def test_existing_table_gets_unique_index(legacy_db):
-    with sqlite3.connect(legacy_db) as conn:
+    with _connect(legacy_db) as conn:
         conn.execute(LEGACY_SCHEMA)
         conn.execute(LEGACY_ROW)
 
     db.get_engine()
-    with sqlite3.connect(legacy_db) as conn:
+    with _connect(legacy_db) as conn:
         indexes = {row[1] for row in conn.execute("PRAGMA index_list(positions)")}
     assert db.UNIQUE_FIX_INDEX in indexes
 
@@ -203,7 +217,7 @@ def test_existing_table_gets_unique_index(legacy_db):
 
 
 def test_existing_duplicates_fail_loudly(legacy_db):
-    with sqlite3.connect(legacy_db) as conn:
+    with _connect(legacy_db) as conn:
         conn.execute(LEGACY_SCHEMA)
         conn.execute(LEGACY_ROW)
         conn.execute(LEGACY_ROW)

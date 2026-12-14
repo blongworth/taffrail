@@ -31,6 +31,8 @@ def test_backup_includes_wal_rows_and_prunes(tmp_path):
 
     kept = sorted(p.name for p in out.glob("positions-*.sqlite3"))
     assert kept == ["positions-20261124T000000Z.sqlite3", "positions-20261125T000000Z.sqlite3"]
-    rows = sqlite3.connect(last).execute("select raw from positions").fetchall()
+    check = sqlite3.connect(last)
+    rows = check.execute("select raw from positions").fetchall()
+    check.close()
     assert rows == [("$GPRMC,1",)]
     assert not list(out.glob("*.tmp"))
