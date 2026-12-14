@@ -1,4 +1,4 @@
-# Ship box quick start: Ubuntu Server LTS + SHARP Tracker
+# Ship box quick start: Ubuntu Server LTS + Taffrail
 
 From a blank mini PC (e.g. an Intel N150 box with an NVMe SSD) to a running
 tracker. Uses the current Ubuntu Server LTS (26.04 at the time of writing; any
@@ -42,7 +42,7 @@ Boot the USB and choose *Try or Install Ubuntu Server*. Through the installer:
   If you keep *Set up this disk as an LVM group*, edit the `ubuntu-lv` volume on
   the summary screen and grow it to the full size: the installer leaves much of
   the disk unallocated by default. (Or untick LVM for a plain partition.)
-- **Profile:** hostname e.g. `sharp-box`, an admin user and password.
+- **Profile:** hostname e.g. `taffrail-box`, an admin user and password.
 - **SSH:** tick *Install OpenSSH server* (import your GitHub keys if you like).
 - **Snaps:** select none.
 
@@ -112,13 +112,13 @@ sudo netplan try                          # reverts after 120 s unless confirmed
 ## 6. Install the tracker
 
 ```bash
-git clone https://github.com/blongworth/sharp-tracker.git /tmp/sharp-tracker
-sudo /tmp/sharp-tracker/deploy/sbc/install.sh            # REF=<branch|tag> to pin
-sudoedit /etc/sharp-tracker.env
-sudo systemctl restart sharp-tracker
+git clone https://github.com/blongworth/taffrail.git /tmp/taffrail
+sudo /tmp/taffrail/deploy/sbc/install.sh                 # REF=<branch|tag> to pin
+sudoedit /etc/taffrail.env
+sudo systemctl restart taffrail
 ```
 
-In `/etc/sharp-tracker.env` set:
+In `/etc/taffrail.env` set:
 
 - the NMEA source: `NMEA_SOURCE=tcp` with `NMEA_HOST`/`NMEA_PORT` for the ship's
   feed, or `NMEA_SOURCE=serial` with `NMEA_SERIAL_PORT` and `NMEA_SERIAL_BAUD`;
@@ -126,39 +126,39 @@ In `/etc/sharp-tracker.env` set:
   the shore server).
 
 **USB-serial GPS.** Give it a stable name with
-`/opt/sharp-tracker/deploy/sbc/99-sharp-gps.rules` (instructions inside), then
-set `NMEA_SERIAL_PORT=/dev/sharp-gps`.
+`/opt/taffrail/deploy/sbc/99-taffrail-gps.rules` (instructions inside), then
+set `NMEA_SERIAL_PORT=/dev/taffrail-gps`.
 
 **Offline basemap.** Copy a `basemap.pmtiles` extract (README "Offline
-basemap") to `/var/lib/sharp-tracker/tiles/` and
-`sudo chown sharp: /var/lib/sharp-tracker/tiles/basemap.pmtiles`.
+basemap") to `/var/lib/taffrail/tiles/` and
+`sudo chown taffrail: /var/lib/taffrail/tiles/basemap.pmtiles`.
 
 **HTTPS** (needed by the Garmin watch app). With the box's certificate from
 WHOI in `/etc/letsencrypt/live/<hostname>/`, set `TLS_HOSTNAME` (and
 `CLOUDFLARE_API_TOKEN` if its DNS is on Cloudflare) in
-`/etc/sharp-tracker.env`, then run
-`sudo /opt/sharp-tracker/deploy/sbc/setup_tls.sh`. README "HTTPS on the ship
+`/etc/taffrail.env`, then run
+`sudo /opt/taffrail/deploy/sbc/setup_tls.sh`. README "HTTPS on the ship
 box" explains how one name follows the box from ship to ship. Afterwards use
 `https://` in the checks below.
 
 ## 7. Check it
 
 ```bash
-systemctl status sharp-tracker
-journalctl -u sharp-tracker -f            # fixes being logged and forwarded
+systemctl status taffrail
+journalctl -u taffrail -f                 # fixes being logged and forwarded
 curl http://localhost:8090/health
-systemctl list-timers sharp-tracker-backup.timer
+systemctl list-timers taffrail-backup.timer
 ```
 
-Open `http://sharp-box.local:8090` (or the box's IP) from a laptop on the ship
+Open `http://taffrail-box.local:8090` (or the box's IP) from a laptop on the ship
 LAN. Pull the power cord once and confirm the box boots and the tracker comes
 back without help.
 
 ## Updating
 
 ```bash
-sudo /opt/sharp-tracker/deploy/sbc/install.sh
+sudo /opt/taffrail/deploy/sbc/install.sh
 ```
 
 It pulls the latest code, re-syncs the venv and restarts the service; it never
-touches `/etc/sharp-tracker.env` or the data in `/var/lib/sharp-tracker`.
+touches `/etc/taffrail.env` or the data in `/var/lib/taffrail`.

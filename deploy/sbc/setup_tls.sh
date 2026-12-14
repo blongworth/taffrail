@@ -2,22 +2,22 @@
 # Turn on HTTPS for the ship box (README "HTTPS on the ship box"). Run once per
 # box after install.sh and after the box has its certificate; idempotent.
 #
-#   sudo /opt/sharp-tracker/deploy/sbc/setup_tls.sh
+#   sudo /opt/taffrail/deploy/sbc/setup_tls.sh
 #
 # The certificate is obtained through WHOI and lives in
 # /etc/letsencrypt/live/$TLS_HOSTNAME (fullchain.pem, privkey.pem); this script
 # doesn't request one. It:
 # 1. links tls_deploy_hook.sh into certbot's renewal-hooks/deploy, so every
 #    renewal is copied where the tracker can read it, and installs the current one;
-# 2. if CLOUDFLARE_API_TOKEN is set, enables sharp-tracker-dns.timer, which
+# 2. if CLOUDFLARE_API_TOKEN is set, enables taffrail-dns.timer, which
 #    points TLS_HOSTNAME at this box's LAN address on every ship;
 # 3. sets SSL_CERTFILE/SSL_KEYFILE so the tracker serves HTTPS on LIVE_PORT.
 set -euo pipefail
 
-APP_DIR=/opt/sharp-tracker
-ENV_FILE=/etc/sharp-tracker.env
-TLS_DIR=/var/lib/sharp-tracker/tls
-HOOK_LINK=/etc/letsencrypt/renewal-hooks/deploy/sharp-tracker.sh
+APP_DIR=/opt/taffrail
+ENV_FILE=/etc/taffrail.env
+TLS_DIR=/var/lib/taffrail/tls
+HOOK_LINK=/etc/letsencrypt/renewal-hooks/deploy/taffrail.sh
 
 if [[ $EUID -ne 0 ]]; then
   echo "run as root (sudo $0)" >&2
@@ -48,13 +48,13 @@ openssl x509 -in "$TLS_DIR/fullchain.pem" -noout -subject -enddate
 
 echo "== DNS"
 if [[ -n ${CLOUDFLARE_API_TOKEN:-} ]]; then
-  for unit in sharp-tracker-dns.service sharp-tracker-dns.timer; do
+  for unit in taffrail-dns.service taffrail-dns.timer; do
     install -m 644 "$APP_DIR/deploy/sbc/$unit" /etc/systemd/system/
   done
   systemctl daemon-reload
-  systemctl enable --quiet --now sharp-tracker-dns.timer
-  systemctl start sharp-tracker-dns.service   # fails loudly here if the token or zone is wrong
-  journalctl -u sharp-tracker-dns.service -n 1 --no-pager -o cat
+  systemctl enable --quiet --now taffrail-dns.timer
+  systemctl start taffrail-dns.service   # fails loudly here if the token or zone is wrong
+  journalctl -u taffrail-dns.service -n 1 --no-pager -o cat
 else
   echo "   CLOUDFLARE_API_TOKEN unset: $TLS_HOSTNAME must already resolve to this box"
 fi
@@ -65,7 +65,7 @@ for line in "SSL_CERTFILE=$TLS_DIR/fullchain.pem" "SSL_KEYFILE=$TLS_DIR/privkey.
     echo "$line" >> "$ENV_FILE"
   fi
 done
-systemctl restart sharp-tracker.service
+systemctl restart taffrail.service
 
 port=$(grep -E '^LIVE_PORT=' "$ENV_FILE" | cut -d= -f2 || true)
 echo "== done: https://$TLS_HOSTNAME:${port:-8090}/health"

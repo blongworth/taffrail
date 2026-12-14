@@ -1,4 +1,4 @@
-"""Point the ship box's HTTPS name at its current LAN address (sharp-tracker-dns.timer).
+"""Point the ship box's HTTPS name at its current LAN address (taffrail-dns.timer).
 
 The box keeps one permanent name (TLS_HOSTNAME, e.g. box1.tracker.example.org)
 and one certificate for it, whatever ship it is on. Each ship gives the box a
