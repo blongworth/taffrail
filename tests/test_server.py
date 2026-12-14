@@ -28,6 +28,7 @@ def client(engine, monkeypatch, tmp_path):
     monkeypatch.delenv("COLLECT", raising=False)
     monkeypatch.setattr(live, "STATIONS_CACHE_PATH", str(tmp_path / "stations.json"))
     monkeypatch.setattr(live, "BASEMAP_DIR", str(tmp_path / "tiles"))
+    monkeypatch.setattr(live, "STATIONS_URL", "https://stations.example/file.csv")
     live.reset_waypoints()
     with TestClient(live.app) as c:
         yield c
@@ -183,6 +184,29 @@ def test_waypoints_parsed_from_csv(client, monkeypatch):
             "lon": -70.88,
             "depth_m": 40.0,
         },
+    ]
+
+
+def test_no_stations_without_stations_url(client, monkeypatch):
+    def fail(*args, **kwargs):
+        raise AssertionError("no request without STATIONS_URL")
+
+    monkeypatch.setattr(live, "STATIONS_URL", "")
+    monkeypatch.setattr(live.requests, "get", fail)
+    assert client.get("/api/waypoints").json() == []
+    assert client.get("/api/eta/stations").status_code == 503
+
+
+def test_waypoints_minimal_csv(client, monkeypatch):
+    """A hand-made list needs only station and coordinates."""
+
+    class Minimal(WaypointsResp):
+        text = "station,decimalLatitude,decimalLongitude\nA ,41.5,-70.5\nB,40.5,-70.0\n"
+
+    monkeypatch.setattr(live.requests, "get", lambda *a, **k: Minimal())
+    assert client.get("/api/waypoints").json() == [
+        {"station": "A", "name": "A", "lat": 41.5, "lon": -70.5, "depth_m": None},
+        {"station": "B", "name": "B", "lat": 40.5, "lon": -70.0, "depth_m": None},
     ]
 
 

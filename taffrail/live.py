@@ -4,7 +4,7 @@ Serves:
   GET  /                -> static MapLibre page
   GET  /track           -> Server-Sent Events stream of the latest position
   GET  /api/positions   -> initial position window for the track line
-  GET  /api/waypoints   -> current NES-LTER stations
+  GET  /api/waypoints   -> current stations from STATIONS_URL
   GET  /tiles/basemap.pmtiles -> offline basemap (Range requests), if BASEMAP_DIR has one
   GET  /api/eta         -> distance / time to go / ETA to a station, a point, or the predicted next station
   GET  /api/eta/stations -> the same for every station, nearest first
@@ -50,8 +50,10 @@ LIVE_REFRESH_SECONDS = float(os.getenv("LIVE_REFRESH_SECONDS", "10"))
 # arrive once per averaging window (AVERAGE_SECONDS, default 60) and are
 # stamped at its midpoint, so ~3 windows avoids false alarms from one gap.
 STALE_AFTER_SECONDS = float(os.getenv("STALE_AFTER_SECONDS", "180"))
-WAYPOINTS_URL = "https://nes-lter-api.whoi.edu/api/stations/file.csv"
-# Last fetched station list, served when the NES-LTER API is unreachable.
+# Station list (CSV; README "Stations"), e.g. the NES-LTER API's
+# https://nes-lter-api.whoi.edu/api/stations/file.csv. Unset: no stations.
+STATIONS_URL = os.getenv("STATIONS_URL", "")
+# Last fetched station list, served when STATIONS_URL is unreachable.
 STATIONS_CACHE_PATH = os.getenv("STATIONS_CACHE_PATH", "data/stations.json")
 WAYPOINTS_RETRY_SECONDS = 600
 # Optional offline basemap (Protomaps PMTiles extract) for a ship with no
@@ -141,13 +143,15 @@ _waypoints_lock = threading.Lock()
 
 
 def load_waypoints() -> list[dict[str, Any]]:
-    """Current NES-LTER stations: fetched once, saved to STATIONS_CACHE_PATH.
+    """Current stations from STATIONS_URL: fetched once, saved to STATIONS_CACHE_PATH.
 
     Offline (a ship at sea), falls back to the last saved copy, or [] if
     there is none, and retries the remote only every WAYPOINTS_RETRY_SECONDS
     so requests don't each wait out the fetch timeout.
     """
     global _waypoints, _waypoints_retry_at
+    if not STATIONS_URL:
+        return []
     with _waypoints_lock:
         if _waypoints is not None:
             return _waypoints
@@ -191,20 +195,23 @@ def _write_station_cache(stations: list[dict[str, Any]]) -> None:
 
 
 def _fetch_waypoints() -> list[dict[str, Any]]:
-    response = requests.get(WAYPOINTS_URL, timeout=15)
+    response = requests.get(STATIONS_URL, timeout=15)
     response.raise_for_status()
     stations = []
     for row in csv.DictReader(StringIO(response.text)):
         lat = _float_or_none(row.get("decimalLatitude"))
         lon = _float_or_none(row.get("decimalLongitude"))
-        if str(row.get("endDate")).lower() != "current" or lat is None or lon is None:
+        # endDate (NES-LTER): "current" or the date a station was retired.
+        # Without the column every row counts as current.
+        end = (row.get("endDate") or "current").strip().lower()
+        if end != "current" or lat is None or lon is None:
             continue
         stations.append(
             {
                 # Strip: the source has IDs with trailing spaces ("MVCO  "),
                 # which break ?station= lookups.
                 "station": row["station"].strip(),
-                "name": row["stationfullname"].strip(),
+                "name": (row.get("stationfullname") or row["station"]).strip(),
                 "lat": lat,
                 "lon": lon,
                 "depth_m": _float_or_none(row.get("depth_m")),
@@ -265,7 +272,7 @@ app.mount("/vendor", StaticFiles(directory=LIVE_DIR / "vendor"), name="vendor")
 
 @app.get("/api/waypoints")
 def waypoints() -> list[dict[str, Any]]:
-    """Current NES-LTER stations; [] when the remote API is unreachable."""
+    """Current stations; [] when STATIONS_URL is unset or unreachable."""
     try:
         return load_waypoints()
     except Exception:
@@ -303,7 +310,7 @@ def eta_script() -> FileResponse:
 
 
 def _stations() -> list[dict[str, Any]]:
-    """Station list for ETA lookups; 503 when the NES-LTER API can't be reached."""
+    """Station list for ETA lookups; 503 when there is none (STATIONS_URL unset or unreachable)."""
     try:
         stations = load_waypoints()
     except Exception:

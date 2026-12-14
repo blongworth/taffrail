@@ -53,7 +53,32 @@ gated by `TRACKER_INGEST_TOKEN` when set).
 `last_fix_received_at` and `last_fix_age_seconds`, so an uptime monitor can
 alert when data stops arriving.
 
-The map shows an Esri Ocean bathymetric basemap, seamarks, a 1-degree graticule, the ship track, the vessel position updated over SSE, and current NES-LTER waypoints with a line to the nearest one.
+The map shows an Esri Ocean bathymetric basemap, seamarks, a 1-degree graticule, the ship track, the vessel position updated over SSE, and the current stations (see "Stations") with a line to the nearest one.
+
+Set `TRACKER_TITLE` (the name in the browser tab, e.g. the ship) and
+`MAP_CENTER`/`MAP_ZOOM` (where the map opens before the first fix, as
+`lon,lat`; a world view if unset) for your ship and cruise area. The 1-degree
+graticule is drawn around `MAP_CENTER`.
+
+### Stations
+
+`STATIONS_URL` points at a CSV station list; without it the map shows no
+stations and ETA works only to a point you pick. For NES-LTER cruises:
+
+```bash
+STATIONS_URL=https://nes-lter-api.whoi.edu/api/stations/file.csv
+```
+
+Any CSV with these columns works (a hand-made one can be served from anywhere
+the app can reach):
+
+| Column | |
+|---|---|
+| `station` | short id, used by `?station=` and `ETA_DEFAULT_TARGET` (required) |
+| `decimalLatitude`, `decimalLongitude` | decimal degrees (required) |
+| `stationfullname` | display name (default: `station`) |
+| `depth_m` | water depth |
+| `endDate` | `current`, or a date for a retired station, which is skipped (default: `current`) |
 
 ## Averaging
 
@@ -215,8 +240,8 @@ taffrail-backup` for one now). To also copy to a USB stick, set
 backup unit. Copy a backup off with `scp`, or use the commands in "Getting the
 log off the ship".
 
-**Offline.** The station list is saved to `STATIONS_CACHE_PATH` whenever the
-NES-LTER API is reachable and served from there when it isn't, so ETA keeps
+**Offline.** The station list is saved to `STATIONS_CACHE_PATH` whenever
+`STATIONS_URL` is reachable and served from there when it isn't, so ETA keeps
 working at sea once the box has been online once. Add an offline basemap as
 below.
 
@@ -304,7 +329,7 @@ a cruise longer than the days left needs a renewal in port.
 
 The app computes distance, time to go (TTG) and ETA from the latest fix to a
 target, which is one of:
-- a NES-LTER station;
+- a station (see "Stations");
 - a point you pick on the map;
 - **auto**: the nearest station within ±30° of the ship's course, more than
   0.5 nm away, so the station you're on is skipped.
@@ -620,6 +645,7 @@ LIVE_HOST=127.0.0.1
 LIVE_PORT=8090
 LIVE_REFRESH_SECONDS=10
 TRACKER_TITLE=Taffrail      # name in the browser tab (e.g. the ship)
+STATIONS_URL=               # CSV station list ("Stations"); unset: no stations
 MAP_CENTER=-70.65,41.55     # lon,lat the map opens on before the first fix; unset: world view
 MAP_ZOOM=8                  # zoom for MAP_CENTER (unset: 2)
 ETA_DEFAULT_TARGET=auto     # /api/eta target when none is given: auto or a station id
