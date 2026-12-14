@@ -629,7 +629,7 @@ Railway runs one service: `web` in the `Procfile` (map + ingest).
 
 ```bash
 NMEA_SOURCE=tcp
-NMEA_HOST=192.168.20.215
+NMEA_HOST=192.168.20.215     # required for tcp (no default)
 NMEA_PORT=4000
 NMEA_SERIAL_PORT=/dev/ttyUSB0
 NMEA_SERIAL_BAUD=4800

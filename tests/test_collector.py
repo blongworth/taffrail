@@ -261,6 +261,10 @@ def test_bad_config_fails_once(monkeypatch):
     monkeypatch.delenv("NMEA_SERIAL_PORT", raising=False)
     with pytest.raises(ValueError, match="NMEA_SERIAL_PORT"):
         collector.collect_forever()
+    monkeypatch.setenv("NMEA_SOURCE", "tcp")
+    monkeypatch.delenv("NMEA_HOST", raising=False)
+    with pytest.raises(ValueError, match="NMEA_HOST"):
+        collector.collect_forever()
 
 
 def test_tcp_eof_is_a_disconnect(monkeypatch):
