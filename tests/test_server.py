@@ -9,8 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from sharp_tracker import api, live
-from sharp_tracker.db import latest_positions
+from taffrail import api, live
+from taffrail.db import latest_positions
 
 FIX = {
     "received_at": "2026-11-15T12:35:19+00:00",
@@ -243,7 +243,7 @@ def test_ingest_batch_accepts_dict_and_raw_json(engine):
 
 def test_collect_starts_collector_thread(engine, monkeypatch):
     started = threading.Event()
-    monkeypatch.setattr("sharp_tracker.collector.collect_forever", started.set)
+    monkeypatch.setattr("taffrail.collector.collect_forever", started.set)
     monkeypatch.setenv("COLLECT", "1")
     with TestClient(live.app):
         assert started.wait(2)
@@ -251,7 +251,7 @@ def test_collect_starts_collector_thread(engine, monkeypatch):
 
 def test_no_collector_without_collect(engine, monkeypatch):
     started = threading.Event()
-    monkeypatch.setattr("sharp_tracker.collector.collect_forever", started.set)
+    monkeypatch.setattr("taffrail.collector.collect_forever", started.set)
     monkeypatch.delenv("COLLECT", raising=False)
     with TestClient(live.app):
         assert not started.wait(0.2)

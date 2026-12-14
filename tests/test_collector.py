@@ -8,8 +8,8 @@ import pytest
 import requests
 from fastapi.testclient import TestClient
 
-from sharp_tracker import collector, live
-from sharp_tracker.db import get_forward_cursor, latest_positions, unsent_positions
+from taffrail import collector, live
+from taffrail.db import get_forward_cursor, latest_positions, unsent_positions
 
 T0 = datetime(2026, 11, 15, 12, 35, 19, tzinfo=timezone.utc)
 
@@ -222,7 +222,7 @@ def warnings_logged(caplog) -> list[str]:
 
 
 def test_unreachable_source_warns_once_then_periodically(monkeypatch, caplog):
-    caplog.set_level("DEBUG", logger="sharp_tracker.collector")
+    caplog.set_level("DEBUG", logger="taffrail.collector")
     run_loop(monkeypatch, [ConnectionRefusedError("refused")] * 130)
     msgs = warnings_logged(caplog)
     # First failure, then every SOURCE_WARNING_EVERY (60): attempts 1, 60, 120.
@@ -233,7 +233,7 @@ def test_unreachable_source_warns_once_then_periodically(monkeypatch, caplog):
 
 
 def test_reconnect_resets_failure_count(monkeypatch, caplog):
-    caplog.set_level("INFO", logger="sharp_tracker.collector")
+    caplog.set_level("INFO", logger="taffrail.collector")
 
     def connect():
         collector._source_connected("TCP NMEA source test")

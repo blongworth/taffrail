@@ -1,6 +1,6 @@
 """Minimal NMEA 0183 parser for CircuitPython (no external dependencies).
 
-Mirrors the field set produced by sharp_tracker/nmea.py on the desktop side,
+Mirrors the field set produced by taffrail/nmea.py on the desktop side,
 so code.py can POST positions straight to the ingest API's PositionIn schema.
 """
 

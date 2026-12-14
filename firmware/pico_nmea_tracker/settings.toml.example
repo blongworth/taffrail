@@ -5,7 +5,7 @@
 CIRCUITPY_WIFI_SSID = "ship-wifi"
 CIRCUITPY_WIFI_PASSWORD = "change-me"
 
-# Same ingest API the desktop collector posts to (sharp_tracker.api).
+# Same ingest API the desktop collector posts to (taffrail.api).
 TRACKER_API_URL = "https://your-ingest-service.up.railway.app"
 TRACKER_INGEST_TOKEN = "change-me"
 

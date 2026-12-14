@@ -1,8 +1,8 @@
-"""`sharp-tracker` entry point: serve the web app, optionally with the collector.
+"""`taffrail` entry point: serve the web app, optionally with the collector.
 
-    sharp-tracker                     # map + ingest (shore/server laptop)
-    sharp-tracker --collect           # also read NMEA, log locally, forward (ship)
-    sharp-tracker --host 0.0.0.0      # reachable from other machines
+    taffrail                          # map + ingest (shore/server laptop)
+    taffrail --collect                # also read NMEA, log locally, forward (ship)
+    taffrail --host 0.0.0.0           # reachable from other machines
 
 SSL_CERTFILE + SSL_KEYFILE (or --ssl-certfile/--ssl-keyfile) serve HTTPS instead
 of HTTP on the same port (the ship box: deploy/sbc/setup_tls.sh).
@@ -21,7 +21,7 @@ load_dotenv()
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Serve the SHARP Tracker map and ingest API.")
+    parser = argparse.ArgumentParser(description="Serve the Taffrail map and ingest API.")
     parser.add_argument("--host", default=os.getenv("LIVE_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.getenv("LIVE_PORT", "8090")))
     parser.add_argument(
@@ -51,7 +51,7 @@ def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     uvicorn.run(
-        "sharp_tracker.live:app",
+        "taffrail.live:app",
         host=args.host,
         port=args.port,
         ssl_certfile=args.ssl_certfile,

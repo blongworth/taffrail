@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from sharp_tracker.averaging import Averager, epoch_from_parts, iso_utc_from_epoch
+from taffrail.averaging import Averager, epoch_from_parts, iso_utc_from_epoch
 
 T0 = datetime(2026, 11, 15, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -161,7 +161,7 @@ def test_epoch_helpers_match_datetime():
 
 def test_averaging_module_is_circuitpython_safe():
     """The Pico runs this exact file: only `math` may be imported."""
-    src = Path(__file__).resolve().parents[1] / "sharp_tracker" / "averaging.py"
+    src = Path(__file__).resolve().parents[1] / "taffrail" / "averaging.py"
     imported = set()
     for node in ast.walk(ast.parse(src.read_text())):
         if isinstance(node, ast.Import):
@@ -181,7 +181,7 @@ CIRCUITPYTHON_MATH = {
 
 def test_averaging_uses_only_circuitpython_math():
     """CPython's math has more (hypot crashed the Pico); the import check can't see that."""
-    src = Path(__file__).resolve().parents[1] / "sharp_tracker" / "averaging.py"
+    src = Path(__file__).resolve().parents[1] / "taffrail" / "averaging.py"
     used = {
         node.attr
         for node in ast.walk(ast.parse(src.read_text()))

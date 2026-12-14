@@ -20,7 +20,7 @@ from pathlib import Path
 import nmea_gen
 import pytest
 
-from sharp_tracker import averaging
+from taffrail import averaging
 
 CODE_PY = (
     Path(__file__).resolve().parents[1] / "firmware" / "pico_nmea_tracker" / "code.py"
@@ -125,7 +125,7 @@ def install_stubs(monkeypatch, world: World):
         Direction=types.SimpleNamespace(OUTPUT="OUTPUT"),
     )
     module("gc", collect=lambda: None, mem_free=lambda: world.mem_free)
-    # code.py imports the shared module copied to the board from sharp_tracker/.
+    # code.py imports the shared module copied to the board from taffrail/.
     monkeypatch.setitem(sys.modules, "averaging", averaging)
 
     class Uart:

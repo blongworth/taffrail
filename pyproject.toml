@@ -1,5 +1,5 @@
 [project]
-name = "sharp-tracker"
+name = "taffrail"
 version = "0.1.0"
 description = "Listen to NMEA position data, log fixes, and display a live MapLibre tracker map."
 readme = "README.md"
@@ -17,8 +17,8 @@ dependencies = [
 ]
 
 [project.scripts]
-sharp-tracker = "sharp_tracker.run:main"
-sharp-tracker-collector = "sharp_tracker.collector:main"
+taffrail = "taffrail.run:main"
+taffrail-collector = "taffrail.collector:main"
 
 [build-system]
 requires = ["hatchling"]

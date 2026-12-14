@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from sharp_tracker.eta import (
+from taffrail.eta import (
     angle_between,
     bearing_deg,
     distance_nm,

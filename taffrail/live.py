@@ -1,4 +1,4 @@
-"""SHARP Tracker web app: live MapLibre map fed by SSE, plus position ingest.
+"""Taffrail web app: live MapLibre map fed by SSE, plus position ingest.
 
 Serves:
   GET  /                -> static MapLibre page
@@ -12,7 +12,7 @@ Serves:
   GET  /health          -> health check (from api.router)
   POST /positions/batch -> token-gated ingest (from api.router)
 
-With COLLECT=1 (`sharp-tracker --collect`) it also runs the NMEA collector in
+With COLLECT=1 (`taffrail --collect`) it also runs the NMEA collector in
 a background thread, so one process reads, logs, forwards, and serves the map.
 """
 
@@ -77,7 +77,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="SHARP Tracker", lifespan=lifespan)
+app = FastAPI(title="Taffrail", lifespan=lifespan)
 app.include_router(ingest_router)
 
 
