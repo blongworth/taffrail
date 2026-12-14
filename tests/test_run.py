@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from sharp_tracker import run
+from taffrail import run
 
 
 @pytest.fixture
@@ -15,14 +15,14 @@ def uvicorn_calls(monkeypatch):
 
 
 def test_plain_http_by_default(monkeypatch, uvicorn_calls):
-    monkeypatch.setattr("sys.argv", ["sharp-tracker"])
+    monkeypatch.setattr("sys.argv", ["taffrail"])
     run.main()
     assert uvicorn_calls[0]["ssl_certfile"] is None
     assert uvicorn_calls[0]["ssl_keyfile"] is None
 
 
 def test_https_from_env(monkeypatch, uvicorn_calls):
-    monkeypatch.setattr("sys.argv", ["sharp-tracker"])
+    monkeypatch.setattr("sys.argv", ["taffrail"])
     monkeypatch.setenv("SSL_CERTFILE", "/tls/fullchain.pem")
     monkeypatch.setenv("SSL_KEYFILE", "/tls/privkey.pem")
     run.main()
@@ -31,7 +31,7 @@ def test_https_from_env(monkeypatch, uvicorn_calls):
 
 
 def test_cert_without_key_is_refused(monkeypatch, uvicorn_calls):
-    monkeypatch.setattr("sys.argv", ["sharp-tracker"])
+    monkeypatch.setattr("sys.argv", ["taffrail"])
     monkeypatch.setenv("SSL_CERTFILE", "/tls/fullchain.pem")
     with pytest.raises(SystemExit):
         run.main()

@@ -3,7 +3,7 @@ from __future__ import annotations
 import nmea_min
 import pytest
 
-from sharp_tracker import nmea
+from taffrail import nmea
 
 COMPARED = (
     "sentence_type",

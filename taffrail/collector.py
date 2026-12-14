@@ -20,7 +20,6 @@ from .nmea import parse_line
 
 LOG = logging.getLogger(__name__)
 
-DEFAULT_HOST = "192.168.20.215"
 DEFAULT_PORT = 4000
 DEFAULT_SERIAL_BAUD = 4800
 # Average fixes into UTC-aligned windows of this many seconds (see averaging.py).
@@ -61,7 +60,9 @@ def collect_forever(
 
     # Config errors fail once, loudly, instead of retrying forever.
     if source == "tcp":
-        host = host or os.getenv("NMEA_HOST", DEFAULT_HOST)
+        host = host or os.getenv("NMEA_HOST")
+        if not host:
+            raise ValueError("NMEA_SOURCE=tcp requires NMEA_HOST (the ship's NMEA server address)")
         port = port or int(os.getenv("NMEA_PORT", str(DEFAULT_PORT)))
         LOG.info("Starting TCP NMEA collector for %s:%s -> %s", host, port, sink)
     elif source == "serial":

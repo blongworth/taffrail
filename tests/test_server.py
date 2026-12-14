@@ -9,8 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from sharp_tracker import api, live
-from sharp_tracker.db import latest_positions
+from taffrail import api, live
+from taffrail.db import latest_positions
 
 FIX = {
     "received_at": "2026-11-15T12:35:19+00:00",
@@ -28,6 +28,7 @@ def client(engine, monkeypatch, tmp_path):
     monkeypatch.delenv("COLLECT", raising=False)
     monkeypatch.setattr(live, "STATIONS_CACHE_PATH", str(tmp_path / "stations.json"))
     monkeypatch.setattr(live, "BASEMAP_DIR", str(tmp_path / "tiles"))
+    monkeypatch.setattr(live, "STATIONS_URL", "https://stations.example/file.csv")
     live.reset_waypoints()
     with TestClient(live.app) as c:
         yield c
@@ -43,7 +44,8 @@ def test_web_app_serves_map_and_health(client):
 
 
 def test_no_local_basemap_by_default(client):
-    assert "<html lang=\"en\">" in client.get("/").text
+    html_tag = client.get("/").text.split("<html", 1)[1].split(">", 1)[0]
+    assert "data-local-basemap" not in html_tag
     assert client.get("/tiles/basemap.pmtiles").status_code == 404
 
 
@@ -51,10 +53,34 @@ def test_local_basemap_served_with_range(client):
     tiles = Path(live.BASEMAP_DIR)
     tiles.mkdir()
     (tiles / "basemap.pmtiles").write_bytes(bytes(range(256)) * 4)
-    assert '<html lang="en" data-local-basemap>' in client.get("/").text
+    assert "data-local-basemap>" in client.get("/").text
     r = client.get("/tiles/basemap.pmtiles", headers={"Range": "bytes=0-15"})
     assert r.status_code == 206
     assert r.content == bytes(range(16))
+
+
+def test_pages_default_to_world_view_and_taffrail_title(client):
+    for path in ("/", "/eta"):
+        page = client.get(path).text
+        assert 'data-map-center="0.0,20.0" data-map-zoom="2.0"' in page
+        assert "<title>Taffrail \u2014" in page
+
+
+def test_pages_use_site_title_and_map_center(client, monkeypatch):
+    monkeypatch.setattr(live, "TRACKER_TITLE", "R/V <Test> & Co")
+    monkeypatch.setattr(live, "MAP_CENTER", "-70.65, 41.55")
+    monkeypatch.setattr(live, "MAP_ZOOM", "8")
+    for path in ("/", "/eta"):
+        page = client.get(path).text
+        assert 'data-map-center="-70.65,41.55" data-map-zoom="8.0"' in page
+        assert "<title>R/V &lt;Test&gt; &amp; Co \u2014" in page
+
+
+@pytest.mark.parametrize(("center", "zoom"), [("nonsense", "8"), ("-70.65", "8"), ("-200,41", "8"), ("-70,41", "zoomy")])
+def test_bad_map_center_falls_back_to_world_view(client, monkeypatch, center, zoom):
+    monkeypatch.setattr(live, "MAP_CENTER", center)
+    monkeypatch.setattr(live, "MAP_ZOOM", zoom)
+    assert 'data-map-center="0.0,20.0" data-map-zoom="2.0"' in client.get("/").text
 
 
 @pytest.mark.parametrize(
@@ -161,6 +187,29 @@ def test_waypoints_parsed_from_csv(client, monkeypatch):
     ]
 
 
+def test_no_stations_without_stations_url(client, monkeypatch):
+    def fail(*args, **kwargs):
+        raise AssertionError("no request without STATIONS_URL")
+
+    monkeypatch.setattr(live, "STATIONS_URL", "")
+    monkeypatch.setattr(live.requests, "get", fail)
+    assert client.get("/api/waypoints").json() == []
+    assert client.get("/api/eta/stations").status_code == 503
+
+
+def test_waypoints_minimal_csv(client, monkeypatch):
+    """A hand-made list needs only station and coordinates."""
+
+    class Minimal(WaypointsResp):
+        text = "station,decimalLatitude,decimalLongitude\nA ,41.5,-70.5\nB,40.5,-70.0\n"
+
+    monkeypatch.setattr(live.requests, "get", lambda *a, **k: Minimal())
+    assert client.get("/api/waypoints").json() == [
+        {"station": "A", "name": "A", "lat": 41.5, "lon": -70.5, "depth_m": None},
+        {"station": "B", "name": "B", "lat": 40.5, "lon": -70.0, "depth_m": None},
+    ]
+
+
 def test_waypoints_served_from_saved_copy_when_offline(client, monkeypatch):
     monkeypatch.setattr(live.requests, "get", lambda *a, **k: WaypointsResp())
     online = client.get("/api/waypoints").json()
@@ -243,7 +292,7 @@ def test_ingest_batch_accepts_dict_and_raw_json(engine):
 
 def test_collect_starts_collector_thread(engine, monkeypatch):
     started = threading.Event()
-    monkeypatch.setattr("sharp_tracker.collector.collect_forever", started.set)
+    monkeypatch.setattr("taffrail.collector.collect_forever", started.set)
     monkeypatch.setenv("COLLECT", "1")
     with TestClient(live.app):
         assert started.wait(2)
@@ -251,7 +300,7 @@ def test_collect_starts_collector_thread(engine, monkeypatch):
 
 def test_no_collector_without_collect(engine, monkeypatch):
     started = threading.Event()
-    monkeypatch.setattr("sharp_tracker.collector.collect_forever", started.set)
+    monkeypatch.setattr("taffrail.collector.collect_forever", started.set)
     monkeypatch.delenv("COLLECT", raising=False)
     with TestClient(live.app):
         assert not started.wait(0.2)
@@ -393,7 +442,7 @@ def test_eta_page_and_script_served(client):
 
 
 GARMIN_SAMPLE = (
-    Path(__file__).resolve().parents[1] / "garmin" / "sharp_eta" / "resources" / "jsonData" / "eta_sample.json"
+    Path(__file__).resolve().parents[1] / "garmin" / "taffrail_eta" / "resources" / "jsonData" / "eta_sample.json"
 )
 
 

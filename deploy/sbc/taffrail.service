@@ -1,0 +1,28 @@
+# Taffrail ship box: collector + local SQLite + map, one process.
+# Installed by deploy/sbc/install.sh; settings live in /etc/taffrail.env.
+
+[Unit]
+Description=Taffrail (NMEA collector, map, forwarder)
+Wants=network-online.target time-sync.target
+After=network-online.target time-sync.target
+
+[Service]
+Type=simple
+User=taffrail
+Group=taffrail
+SupplementaryGroups=dialout
+WorkingDirectory=/var/lib/taffrail
+EnvironmentFile=/etc/taffrail.env
+ExecStart=/opt/taffrail/.venv/bin/taffrail --collect --host 0.0.0.0
+Restart=always
+RestartSec=5
+
+# Hardening: read-only system except the data directory.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/taffrail
+
+[Install]
+WantedBy=multi-user.target

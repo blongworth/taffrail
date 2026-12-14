@@ -1,0 +1,20 @@
+# Daily WAL-safe copy of the position database (run by the .timer).
+# Keeps the newest KEEP copies; also copies to BACKUP_USB_DIR if it is mounted.
+
+[Unit]
+Description=Back up the Taffrail position database
+
+[Service]
+Type=oneshot
+User=taffrail
+Group=taffrail
+EnvironmentFile=/etc/taffrail.env
+Environment=BACKUP_DIR=/var/lib/taffrail/backups KEEP=30
+ExecStart=/opt/taffrail/.venv/bin/python /opt/taffrail/deploy/sbc/backup_db.py
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/taffrail
+# Uncomment (and set BACKUP_USB_DIR in /etc/taffrail.env) to also copy to a USB stick:
+# ReadWritePaths=/media/taffrail-backup

@@ -2,7 +2,7 @@
 
 Pure Python that runs unchanged on CircuitPython and CPython, so the logic is
 unit-tested on a laptop (tests/test_pico.py). Mirrors what
-sharp_tracker/collector.py does per line: merge the latest VTG/RMC speed and
+taffrail/collector.py does per line: merge the latest VTG/RMC speed and
 course onto position fixes. Averaging happens next, in averaging.py (shared
 with the collector).
 

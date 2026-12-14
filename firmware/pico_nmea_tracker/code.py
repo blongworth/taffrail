@@ -1,4 +1,4 @@
-"""SHARP Tracker Pico W firmware: NMEA serial -> ingest API bridge.
+"""Taffrail Pico W firmware: NMEA serial -> ingest API bridge.
 
 Reads NMEA from a GPS/AIS source on UART0, averages fixes into UTC-aligned
 windows (AVERAGE_SECONDS, default 60), and POSTs them in batches to the same
@@ -7,7 +7,7 @@ wait in RAM (bounded; oldest dropped first) and go out when the link returns.
 Configure via settings.toml (see settings.toml.example).
 
 Hardware glue only; the testable logic lives in fixes.py, nmea_min.py, and
-averaging.py (copied from sharp_tracker/; shared with the collector).
+averaging.py (copied from taffrail/; shared with the collector).
 """
 
 import gc

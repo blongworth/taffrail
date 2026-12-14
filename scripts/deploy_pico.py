@@ -31,7 +31,7 @@ FILES = [
     (FIRMWARE / "nmea_min.py", "nmea_min.py"),
     (FIRMWARE / "fixes.py", "fixes.py"),
     (FIRMWARE / "status.py", "status.py"),
-    (ROOT / "sharp_tracker" / "averaging.py", "averaging.py"),
+    (ROOT / "taffrail" / "averaging.py", "averaging.py"),
     (FIRMWARE / "code.py", "code.py"),
 ]
 

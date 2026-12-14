@@ -42,7 +42,7 @@ def _test_postgres_url() -> str | None:
 @pytest.fixture(params=["sqlite", "postgres"])
 def engine(request, tmp_path, monkeypatch):
     """Empty database per test, on SQLite and (if TEST_DATABASE_URL is set) Postgres."""
-    from sharp_tracker import db as db_module
+    from taffrail import db as db_module
 
     if request.param == "sqlite":
         monkeypatch.delenv("DATABASE_URL", raising=False)

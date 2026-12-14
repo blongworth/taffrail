@@ -6,8 +6,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import func, select
 
-from sharp_tracker import db
-from sharp_tracker.db import (
+from taffrail import db
+from taffrail.db import (
     get_forward_cursor,
     insert_positions,
     latest_position,
@@ -145,7 +145,7 @@ def test_forward_cursor_round_trip(engine):
 
 def test_forwarded_rows_round_trip_through_api_model(engine):
     """unsent_positions() output must validate as the ingest API's PositionIn."""
-    from sharp_tracker.api import PositionsIn
+    from taffrail.api import PositionsIn
 
     insert_positions([fix(1), fix(2, fix_time=False)])
     body = PositionsIn(positions=unsent_positions(0))

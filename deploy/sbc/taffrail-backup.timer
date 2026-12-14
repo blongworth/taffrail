@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily SHARP Tracker database backup
+Description=Daily Taffrail database backup
 
 [Timer]
 OnCalendar=daily

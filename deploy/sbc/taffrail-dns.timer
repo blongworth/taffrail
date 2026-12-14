@@ -1,5 +1,5 @@
 [Unit]
-Description=Keep the SHARP Tracker HTTPS name pointed at this box
+Description=Keep the Taffrail HTTPS name pointed at this box
 
 [Timer]
 # Soon after boot (a new ship, a new address), then often enough to follow a DHCP change.

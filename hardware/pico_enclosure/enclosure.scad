@@ -1,4 +1,4 @@
-// SHARP Tracker: 3D-printable enclosure for the Pico W NMEA collector.
+// Taffrail: 3D-printable enclosure for the Pico W NMEA collector.
 //
 // Box + screw-down lid. One perfboard carrier on standoffs holds the opto-isolated
 // NMEA 0183 input (see README.md) and a socket the Pico W plugs into. Ports:

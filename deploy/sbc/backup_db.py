@@ -1,4 +1,4 @@
-"""WAL-safe backup of the ship box's position database (sharp-tracker-backup.service).
+"""WAL-safe backup of the ship box's position database (taffrail-backup.service).
 
 Uses SQLite's online backup API, safe while the collector is writing, and
 keeps the newest KEEP copies in BACKUP_DIR. If BACKUP_USB_DIR is set and

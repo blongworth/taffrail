@@ -1,6 +1,6 @@
 """Position ingest: validation + storage, plus the HTTP routes that expose it.
 
-`router` is mounted on the main web app (sharp_tracker.live). `ingest_batch()`
+`router` is mounted on the main web app (taffrail.live). `ingest_batch()`
 holds the transport-independent logic so another transport (e.g. an MQTT
 subscriber) can reuse it without going through HTTP.
 """

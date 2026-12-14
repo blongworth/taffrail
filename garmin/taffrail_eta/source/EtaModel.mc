@@ -1,4 +1,4 @@
-// Pure logic for the SHARP ETA watch app: parsing /api/eta responses and
+// Pure logic for the Taffrail ETA watch app: parsing /api/eta responses and
 // formatting. No UI, network, or storage calls, so source/test/EtaModelTest.mc
 // can exercise all of it. Available to the glance as well as the main view.
 
