@@ -56,6 +56,9 @@ def main() -> None:
         port=args.port,
         ssl_certfile=args.ssl_certfile,
         ssl_keyfile=args.ssl_keyfile,
+        # Open /track SSE streams never end on their own; without a limit uvicorn
+        # waits for them forever and systemd has to kill it on restart.
+        timeout_graceful_shutdown=5,
     )
 
 
