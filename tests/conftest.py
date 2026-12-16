@@ -4,6 +4,10 @@ import os
 import sys
 from pathlib import Path
 
+# Before any taffrail import (they call load_dotenv): tests must not pick up the
+# developer's .env, e.g. its MAP_CENTER or NMEA_* settings.
+os.environ["PYTHON_DOTENV_DISABLED"] = "1"
+
 import pytest
 from sqlalchemy.engine import make_url
 

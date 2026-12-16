@@ -1273,7 +1273,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=1.10" },
     { name = "pynmea2", specifier = ">=1.19" },
     { name = "pyserial", specifier = ">=3.5" },
-    { name = "python-dotenv", specifier = ">=1.0" },
+    { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "requests", specifier = ">=2.32" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.30" },
