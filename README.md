@@ -62,8 +62,9 @@ graticule is drawn around `MAP_CENTER`.
 
 ### Stations
 
-`STATIONS_URL` points at a CSV station list; without it the map shows no
-stations and ETA works only to a point you pick. For NES-LTER cruises:
+`STATIONS_URL` points at a CSV station list; without it the map shows only the
+saved copy in `STATIONS_CACHE_PATH`, if there is one (delete it for no stations),
+and ETA works only to a point you pick when there is none. For NES-LTER cruises:
 
 ```bash
 STATIONS_URL=https://nes-lter-api.whoi.edu/api/stations/file.csv
@@ -645,7 +646,7 @@ LIVE_HOST=127.0.0.1
 LIVE_PORT=8090
 LIVE_REFRESH_SECONDS=10
 TRACKER_TITLE=Taffrail      # name in the browser tab (e.g. the ship)
-STATIONS_URL=               # CSV station list ("Stations"); unset: no stations
+STATIONS_URL=               # CSV station list ("Stations"); unset: the saved copy, if any
 MAP_CENTER=-70.65,41.55     # lon,lat the map opens on before the first fix; unset: world view
 MAP_ZOOM=8                  # zoom for MAP_CENTER (unset: 2)
 ETA_DEFAULT_TARGET=auto     # /api/eta target when none is given: auto or a station id

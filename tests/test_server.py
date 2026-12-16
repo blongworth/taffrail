@@ -197,6 +197,16 @@ def test_no_stations_without_stations_url(client, monkeypatch):
     assert client.get("/api/eta/stations").status_code == 503
 
 
+def test_saved_stations_served_without_stations_url(client, monkeypatch):
+    monkeypatch.setattr(live.requests, "get", lambda *a, **k: WaypointsResp())
+    online = client.get("/api/waypoints").json()
+
+    live.reset_waypoints()
+    monkeypatch.setattr(live, "STATIONS_URL", "")
+    monkeypatch.setattr(live.requests, "get", _offline)
+    assert client.get("/api/waypoints").json() == online
+
+
 def test_waypoints_minimal_csv(client, monkeypatch):
     """A hand-made list needs only station and coordinates."""
 

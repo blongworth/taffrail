@@ -150,11 +150,12 @@ def load_waypoints() -> list[dict[str, Any]]:
 
     Offline (a ship at sea), falls back to the last saved copy, or [] if
     there is none, and retries the remote only every WAYPOINTS_RETRY_SECONDS
-    so requests don't each wait out the fetch timeout.
+    so requests don't each wait out the fetch timeout. With STATIONS_URL unset
+    (e.g. an env file written before it existed) the saved copy is still served.
     """
     global _waypoints, _waypoints_retry_at
     if not STATIONS_URL:
-        return []
+        return _read_station_cache()
     with _waypoints_lock:
         if _waypoints is not None:
             return _waypoints
