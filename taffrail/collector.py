@@ -44,6 +44,29 @@ class ForwardError(Exception):
     """The ingest API answered, but did not accept the batch."""
 
 
+def source_config(
+    host: str | None = None, port: int | None = None
+) -> tuple[str, str | None, int | None]:
+    """(source, host, port) from NMEA_* settings; ValueError if they are unusable.
+
+    Config errors fail once, loudly, instead of retrying forever. `live.py` calls
+    this before starting the collector thread, so a bad config stops the app
+    instead of leaving it serving a map that never updates.
+    """
+    source = os.getenv("NMEA_SOURCE", "serial" if os.getenv("NMEA_SERIAL_PORT") else "tcp").lower()
+    if source == "tcp":
+        host = host or os.getenv("NMEA_HOST")
+        if not host:
+            raise ValueError("NMEA_SOURCE=tcp requires NMEA_HOST (the ship's NMEA server address)")
+        port = port or int(os.getenv("NMEA_PORT", str(DEFAULT_PORT)))
+        return source, host, port
+    if source == "serial":
+        if not os.getenv("NMEA_SERIAL_PORT"):
+            raise ValueError("NMEA_SOURCE=serial requires NMEA_SERIAL_PORT")
+        return source, None, None
+    raise ValueError("NMEA_SOURCE must be 'tcp' or 'serial'")
+
+
 def collect_forever(
     host: str | None = None,
     port: int | None = None,
@@ -54,23 +77,13 @@ def collect_forever(
     Set NMEA_SOURCE=serial or NMEA_SERIAL_PORT=/dev/... to read from a serial
     device. Otherwise the collector reads TCP from NMEA_HOST:NMEA_PORT.
     """
-    source = os.getenv("NMEA_SOURCE", "serial" if os.getenv("NMEA_SERIAL_PORT") else "tcp").lower()
+    source, host, port = source_config(host, port)
     api_url = os.getenv("TRACKER_API_URL")
     sink = f"local database + {api_url}" if api_url else "local database"
-
-    # Config errors fail once, loudly, instead of retrying forever.
     if source == "tcp":
-        host = host or os.getenv("NMEA_HOST")
-        if not host:
-            raise ValueError("NMEA_SOURCE=tcp requires NMEA_HOST (the ship's NMEA server address)")
-        port = port or int(os.getenv("NMEA_PORT", str(DEFAULT_PORT)))
         LOG.info("Starting TCP NMEA collector for %s:%s -> %s", host, port, sink)
-    elif source == "serial":
-        if not os.getenv("NMEA_SERIAL_PORT"):
-            raise ValueError("NMEA_SOURCE=serial requires NMEA_SERIAL_PORT")
-        LOG.info("Starting serial NMEA collector for %s -> %s", os.environ["NMEA_SERIAL_PORT"], sink)
     else:
-        raise ValueError("NMEA_SOURCE must be 'tcp' or 'serial'")
+        LOG.info("Starting serial NMEA collector for %s -> %s", os.environ["NMEA_SERIAL_PORT"], sink)
 
     if api_url:
         _ensure_forwarder(api_url)

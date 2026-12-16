@@ -78,8 +78,11 @@ async def lifespan(_: FastAPI):
     get_engine()
     if os.getenv("COLLECT", "").lower() in ("1", "true", "yes"):
         # Imported lazily: a server-only deployment never needs the collector.
-        from .collector import collect_forever
+        from .collector import collect_forever, source_config
 
+        # Checked here, not only in the thread: an exception there would leave the
+        # map up (and /health 200) with no collector, and systemd would never notice.
+        source_config()
         LOG.info("COLLECT is set; starting NMEA collector thread")
         # Daemon thread: it blocks on socket/serial reads and simply ends with the process.
         threading.Thread(target=collect_forever, name="collector", daemon=True).start()

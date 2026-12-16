@@ -294,8 +294,23 @@ def test_collect_starts_collector_thread(engine, monkeypatch):
     started = threading.Event()
     monkeypatch.setattr("taffrail.collector.collect_forever", started.set)
     monkeypatch.setenv("COLLECT", "1")
+    monkeypatch.setenv("NMEA_SOURCE", "tcp")
+    monkeypatch.setenv("NMEA_HOST", "127.0.0.1")
     with TestClient(live.app):
         assert started.wait(2)
+
+
+def test_bad_collector_config_stops_startup(engine, monkeypatch):
+    """Not a dead thread behind a healthy-looking map: the app must not start."""
+    started = threading.Event()
+    monkeypatch.setattr("taffrail.collector.collect_forever", started.set)
+    monkeypatch.setenv("COLLECT", "1")
+    monkeypatch.setenv("NMEA_SOURCE", "tcp")
+    monkeypatch.delenv("NMEA_HOST", raising=False)
+    with pytest.raises(ValueError, match="NMEA_HOST"):
+        with TestClient(live.app):
+            pass
+    assert not started.is_set()
 
 
 def test_no_collector_without_collect(engine, monkeypatch):
