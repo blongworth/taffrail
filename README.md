@@ -326,6 +326,29 @@ a cruise longer than the days left needs a renewal in port.
   record (name -> the box's address), or set the box's address as the phone's
   WiFi DNS server and run a DNS server on the box (not set up here).
 
+### One address for the ship
+
+When the box also runs [aibol](https://github.com/blongworth/aibol) (the cruise
+schedule predictor), `setup_proxy.sh` puts both behind nginx on port 80, so
+people need one address:
+
+| URL | serves |
+|---|---|
+| `http://<box>/` | a landing page linking the two |
+| `http://<box>/taffrail/` | the map (`/taffrail/eta` for the time-to-go list) |
+| `http://<box>/aibol/` | the schedule (`/aibol/#display` for a wall screen) |
+
+```bash
+sudo /opt/taffrail/deploy/sbc/setup_proxy.sh
+```
+
+Run it after both installs, and again after `setup_tls.sh` or a port change: it
+reads `LIVE_PORT`/`SSL_CERTFILE` from `/etc/taffrail.env` and `port` from
+`/etc/aibol.toml`. It replaces nginx's default site and opens port 80 if `ufw`
+is active. Each app still answers on its own port too; the watch app keeps using
+taffrail's HTTPS port directly. The pages use relative URLs, so they work both
+ways.
+
 ## Time to go / ETA
 
 The app computes distance, time to go (TTG) and ETA from the latest fix to a
