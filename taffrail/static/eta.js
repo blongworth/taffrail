@@ -44,11 +44,11 @@ function etaUrl(target, speed) {
   }
   if (speed) q.set("speed_kn", String(speed));
   const s = q.toString();
-  return "/api/eta" + (s ? "?" + s : "");
+  return "api/eta" + (s ? "?" + s : "");
 }
 
 function stationsUrl(speed) {
-  return "/api/eta/stations" + (speed ? "?speed_kn=" + speed : "");
+  return "api/eta/stations" + (speed ? "?speed_kn=" + speed : "");
 }
 
 // Seconds left until an ETA (epoch seconds), counting down from now.

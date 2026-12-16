@@ -459,11 +459,21 @@ def test_eta_stations_nearest_first(client, stations):
 
 def test_eta_page_and_script_served(client):
     page = client.get("/eta")
-    assert page.status_code == 200 and "/eta.js" in page.text
+    assert page.status_code == 200 and '<script src="eta.js">' in page.text
     script = client.get("/eta.js")
     assert script.status_code == 200
     assert script.headers["content-type"].startswith("text/javascript")
-    assert "/eta.js" in client.get("/").text
+    assert '<script src="eta.js">' in client.get("/").text
+
+
+def test_pages_use_relative_urls(client):
+    """Root-absolute URLs ("/api/...") would break the app under /taffrail/ on the ship box."""
+    import re
+
+    for path in ("/", "/eta", "/eta.js"):
+        text = client.get(path).text
+        assert not re.findall(r"""["'`]/(?:api|track|tiles|vendor|eta)\b""", text), path
+        assert "location.origin" not in text, path
 
 
 GARMIN_SAMPLE = (

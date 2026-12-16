@@ -4,11 +4,11 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Taffrail — Live</title>
-<link href="/vendor/maplibre-gl.css" rel="stylesheet"/>
-<script src="/vendor/maplibre-gl.js"></script>
-<script src="/vendor/pmtiles.js"></script>
-<script src="/vendor/protomaps-basemaps.js"></script>
-<script src="/eta.js"></script>
+<link href="vendor/maplibre-gl.css" rel="stylesheet"/>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script src="vendor/protomaps-basemaps.js"></script>
+<script src="eta.js"></script>
 <style>
   html, body { margin: 0; height: 100%; font-family: -apple-system, system-ui, sans-serif; }
   #map { position: absolute; inset: 0; }
@@ -62,7 +62,7 @@
   <div class="metric">TTG <span id="eta-ttg">&mdash;</span></div>
   <div class="metric">ETA <span id="eta-eta">&mdash;</span></div>
   <div class="dim" id="eta-note"></div>
-  <div class="dim"><a href="/eta">time-to-go list</a></div>
+  <div class="dim"><a href="eta">time-to-go list</a></div>
   <div class="dim" id="last-updated"></div>
   <div class="dim" id="wp-hover" style="min-height:14px"></div>
 </div>
@@ -87,10 +87,12 @@ const SOURCES = {
 // (data-local-basemap is set server-side when BASEMAP_DIR has one). Glyphs and
 // sprites are vendored, so this basemap needs no internet at all.
 const LOCAL_BASEMAP = document.documentElement.hasAttribute("data-local-basemap");
-const ASSETS = location.origin + "/vendor";
+// URLs relative to the page, so the app also works under a path prefix
+// (/taffrail/ behind the ship box proxy); MapLibre needs them absolute.
+const ASSETS = new URL("vendor", document.baseURI).href;
 maplibregl.addProtocol("pmtiles", new pmtiles.Protocol().tile);
 const LOCAL = {
-  url: "pmtiles://" + location.origin + "/tiles/basemap.pmtiles",
+  url: "pmtiles://" + new URL("tiles/basemap.pmtiles", document.baseURI).href,
   attribution: "© OpenStreetMap contributors, Natural Earth, Protomaps",
 };
 const SEAMARKS = {
@@ -474,7 +476,7 @@ function applyLayerVisibility() {
 
 map.on("load", async () => {
   try {
-    const wps = await (await fetch("/api/waypoints")).json();
+    const wps = await (await fetch("api/waypoints")).json();
     if (Array.isArray(wps)) {
       waypoints = wps;
       map.getSource("waypoints").setData(waypointsGeoJSON());
@@ -484,7 +486,7 @@ map.on("load", async () => {
   bindTargetPicking();
 
   try {
-    const res = await fetch("/api/positions?window_hours=168");
+    const res = await fetch("api/positions?window_hours=168");
     if (res.ok) {
       const pts = await res.json();
       // No camera commands during the batch: fitBounds frames the whole track
@@ -513,7 +515,7 @@ map.on("load", async () => {
   applyLayerVisibility();
   refreshEta();
 
-  const es = new EventSource("/track");
+  const es = new EventSource("track");
   es.onopen = () => { sseState = "open"; updateFreshness(); };
   es.onerror = () => { sseState = "error"; updateFreshness(); };
   es.onmessage = (e) => {
