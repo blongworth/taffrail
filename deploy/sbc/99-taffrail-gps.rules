@@ -8,6 +8,12 @@
 #   sudo udevadm control --reload && sudo udevadm trigger
 #   ls -l /dev/taffrail-gps
 #
-# Example values are an FTDI FT232R; replace them. Drop the ATTRS{serial}
-# match if only one adapter of this type is ever connected.
+# Keep one rule. Drop the ATTRS{serial} match if only one adapter of this type is
+# ever connected (or the device reports no serial number, like the u-blox below).
+
+# USB-serial adapter, e.g. an FTDI FT232R wired to the ship's NMEA 0183 (shows up as ttyUSB*).
 SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6001", ATTRS{serial}=="REPLACE_ME", SYMLINK+="taffrail-gps", GROUP="dialout", MODE="0660"
+
+# USB GPS puck with native USB, e.g. a u-blox 7 (ttyACM*; no serial number). ModemManager
+# probes ttyACM devices as modems; ID_MM_DEVICE_IGNORE keeps it off the GPS.
+# SUBSYSTEM=="tty", ATTRS{idVendor}=="1546", ATTRS{idProduct}=="01a7", SYMLINK+="taffrail-gps", GROUP="dialout", MODE="0660", ENV{ID_MM_DEVICE_IGNORE}="1"
