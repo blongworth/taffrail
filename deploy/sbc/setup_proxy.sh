@@ -12,7 +12,7 @@ set -euo pipefail
 
 APP_DIR=/opt/taffrail
 ENV_FILE=/etc/taffrail.env
-AIBOL_CONFIG=/etc/aibol.toml
+AIBOL_ACTIVE=/etc/default/aibol  # AIBOL_CRUISE=<cruise>: its folder's aibol.toml has the port
 SITE=/etc/nginx/sites-available/taffrail-ship
 WEB_ROOT=/var/www/taffrail-ship
 
@@ -31,8 +31,10 @@ scheme=http
 [[ -n ${SSL_CERTFILE:-} ]] && scheme=https
 taffrail_upstream="$scheme://127.0.0.1:${LIVE_PORT:-8090}"
 aibol_port=8080
-if [[ -e $AIBOL_CONFIG ]]; then
-  p=$(grep -E '^port *=' "$AIBOL_CONFIG" | grep -oE '[0-9]+' | head -1 || true)
+aibol_cruise=$(sed -n 's/^AIBOL_CRUISE=//p' "$AIBOL_ACTIVE" 2>/dev/null || true)
+aibol_config=/var/lib/aibol/cruises/$aibol_cruise/aibol.toml
+if [[ -n $aibol_cruise && -e $aibol_config ]]; then
+  p=$(grep -E '^port *=' "$aibol_config" | grep -oE '[0-9]+' | head -1 || true)
   aibol_port=${p:-8080}
 fi
 aibol_upstream="http://127.0.0.1:$aibol_port"

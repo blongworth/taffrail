@@ -343,8 +343,9 @@ sudo /opt/taffrail/deploy/sbc/setup_proxy.sh
 ```
 
 Run it after both installs, and again after `setup_tls.sh` or a port change: it
-reads `LIVE_PORT`/`SSL_CERTFILE` from `/etc/taffrail.env` and `port` from
-`/etc/aibol.toml`. It replaces nginx's default site and opens port 80 if `ufw`
+reads `LIVE_PORT`/`SSL_CERTFILE` from `/etc/taffrail.env` and `port` from the
+active aibol cruise's settings (`AIBOL_CRUISE` in `/etc/default/aibol`; 8080 if
+unset). Keep aibol's port the same from cruise to cruise. It replaces nginx's default site and opens port 80 if `ufw`
 is active. Each app still answers on its own port too; the watch app keeps using
 taffrail's HTTPS port directly. The pages use relative URLs, so they work both
 ways.
