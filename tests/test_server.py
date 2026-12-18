@@ -60,7 +60,7 @@ def test_local_basemap_served_with_range(client):
 
 
 def test_pages_default_to_world_view_and_taffrail_title(client):
-    for path in ("/", "/eta"):
+    for path in ("/", "/eta", "/about"):
         page = client.get(path).text
         assert 'data-map-center="0.0,20.0" data-map-zoom="2.0"' in page
         assert "<title>Taffrail \u2014" in page
@@ -70,7 +70,7 @@ def test_pages_use_site_title_and_map_center(client, monkeypatch):
     monkeypatch.setattr(live, "TRACKER_TITLE", "R/V <Test> & Co")
     monkeypatch.setattr(live, "MAP_CENTER", "-70.65, 41.55")
     monkeypatch.setattr(live, "MAP_ZOOM", "8")
-    for path in ("/", "/eta"):
+    for path in ("/", "/eta", "/about"):
         page = client.get(path).text
         assert 'data-map-center="-70.65,41.55" data-map-zoom="8.0"' in page
         assert "<title>R/V &lt;Test&gt; &amp; Co \u2014" in page
@@ -466,13 +466,19 @@ def test_eta_page_and_script_served(client):
     assert '<script src="eta.js">' in client.get("/").text
 
 
+def test_pages_link_to_each_other(client):
+    assert all(f'href="{p}"' in client.get("/").text for p in ("eta", "about"))
+    assert all(f'href="{p}"' in client.get("/eta").text for p in ("./", "about"))
+    assert all(f'href="{p}"' in client.get("/about").text for p in ("./", "eta"))
+
+
 def test_pages_use_relative_urls(client):
     """Root-absolute URLs ("/api/...") would break the app under /taffrail/ on the ship box."""
     import re
 
-    for path in ("/", "/eta", "/eta.js"):
+    for path in ("/", "/eta", "/eta.js", "/about"):
         text = client.get(path).text
-        assert not re.findall(r"""["'`]/(?:api|track|tiles|vendor|eta)\b""", text), path
+        assert not re.findall(r"""["'`]/(?:api|track|tiles|vendor|eta|about)\b""", text), path
         assert "location.origin" not in text, path
 
 

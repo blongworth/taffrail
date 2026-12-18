@@ -10,6 +10,7 @@
   @media (prefers-color-scheme: dark) { :root { --fg: #eee; --bg: #111; --dim: #999; --line: #333; --hl: #3b2f0a; } }
   html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: -apple-system, system-ui, sans-serif; }
   main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  nav { display: flex; gap: 16px; font-size: 14px; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
   select { flex: 1; min-width: 12em; font-size: 15px; padding: 4px; }
   input[type=number] { width: 5em; font-size: 15px; }
@@ -30,6 +31,7 @@
 </head>
 <body>
 <main>
+  <nav><a href="./">Map</a><a href="about">About</a></nav>
   <div class="controls">
     <select id="target-select" aria-label="Target"></select>
     <label class="dim">planned <input type="number" id="speed" min="0" max="50" step="0.5" placeholder="SOG"/> kn</label>
@@ -49,7 +51,7 @@
     <thead><tr><th>Station</th><th>Distance</th><th>TTG</th><th>ETA (UTC)</th></tr></thead>
     <tbody id="stations"></tbody>
   </table>
-  <p class="dim">Tap a station to target it. <a href="./">Map</a> (shares this browser's target).</p>
+  <p class="dim">Tap a station to target it. The map shares this browser's target.</p>
 </main>
 <script>
 "use strict";

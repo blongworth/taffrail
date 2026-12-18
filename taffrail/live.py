@@ -9,6 +9,7 @@ Serves:
   GET  /api/eta         -> distance / time to go / ETA to a station, a point, or the predicted next station
   GET  /api/eta/stations -> the same for every station, nearest first
   GET  /eta             -> static page listing time to go
+  GET  /about           -> static page explaining the site
   GET  /health          -> health check (from api.router)
   POST /positions/batch -> token-gated ingest (from api.router)
 
@@ -305,6 +306,11 @@ def positions(
 @app.get("/eta")
 def eta_page() -> HTMLResponse:
     return _page("eta.html")
+
+
+@app.get("/about")
+def about_page() -> HTMLResponse:
+    return _page("about.html")
 
 
 @app.get("/eta.js")

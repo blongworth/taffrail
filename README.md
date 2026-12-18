@@ -335,7 +335,7 @@ people need one address:
 | URL | serves |
 |---|---|
 | `http://<box>/` | a landing page linking the two |
-| `http://<box>/taffrail/` | the map (`/taffrail/eta` for the time-to-go list) |
+| `http://<box>/taffrail/` | the map (`/taffrail/eta` for the time-to-go list, `/taffrail/about` for a short explanation) |
 | `http://<box>/aibol/` | the schedule (`/aibol/#display` for a wall screen) |
 
 ```bash

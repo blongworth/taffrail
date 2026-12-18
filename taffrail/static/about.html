@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Taffrail — About</title>
+<style>
+  :root { color-scheme: light dark; --fg: #111; --bg: #fff; --dim: #666; --line: #ddd; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #eee; --bg: #111; --dim: #999; --line: #333; } }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: -apple-system, system-ui, sans-serif; line-height: 1.5; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  nav { display: flex; gap: 16px; font-size: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  a { color: inherit; }
+  h1 { font-size: 22px; margin: 16px 0 4px; }
+  h2 { font-size: 16px; margin: 20px 0 4px; }
+  p, li { font-size: 15px; }
+  ul { padding-left: 1.2em; }
+  .dim { color: var(--dim); }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: baseline; }
+</style>
+</head>
+<body>
+<main>
+  <nav><a href="./">Map</a><a href="eta">Time to go</a></nav>
+
+  <h1>About this map</h1>
+  <p>This site shows where the ship is now and where it has been. The position
+  comes from the ship's GPS, averaged over short windows (typically a minute)
+  and logged aboard. When the ship has an internet connection, each position is
+  also sent ashore. Positions logged while the ship was out of contact are sent
+  once it reconnects.</p>
+
+  <h2>Reading the map</h2>
+  <ul>
+    <li>The <strong>ship marker</strong> points along the ship's course; the
+      <span class="swatch" style="background:#ff4b4b"></span> red line is its
+      track over the last week.</li>
+    <li><span class="swatch" style="background:#f59e0b"></span> Orange dots are
+      the cruise's sampling stations.</li>
+    <li>The dashed grid is drawn every 1° of latitude and longitude.</li>
+    <li>The status dot in the card is <span class="swatch" style="background:#16a34a"></span>
+      green while new positions are arriving and
+      <span class="swatch" style="background:#dc2626"></span> red when none has
+      come in for a few minutes. Red often just means the ship is out of
+      contact; the map then shows the last position it received.</li>
+  </ul>
+
+  <h2>Time to go</h2>
+  <p>The card shows distance, time to go and arrival time to a target. By
+  default the target is the next station ahead of the ship. To pick another,
+  choose a station from the list, click a station dot, or right-click (or
+  long-press on a phone) anywhere on the map. Enter a planned speed to use it
+  instead of the ship's recent average speed. Your target and speed are saved
+  in this browser only. The <a href="eta">Time to go</a> page lists every
+  station.</p>
+
+  <h2>The card</h2>
+  <p>Use <strong>&minus;</strong> and <strong>+</strong> in the card's top
+  corner to show less of it: data only, or a single summary line. Tap the
+  summary line to expand it again.</p>
+
+  <p class="dim">Positions are averaged and may be delayed. Not for navigation.</p>
+</main>
+</body>
+</html>

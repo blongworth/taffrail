@@ -13,58 +13,94 @@
   html, body { margin: 0; height: 100%; font-family: -apple-system, system-ui, sans-serif; }
   #map { position: absolute; inset: 0; }
   #hud {
-    position: absolute; top: 12px; right: 12px; z-index: 10;
-    background: rgba(255,255,255,0.94); border-radius: 8px; padding: 10px 12px;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.25); font-size: 13px; line-height: 1.5; min-width: 190px;
+    position: absolute; top: 10px; right: 10px; z-index: 10; width: 236px;
+    max-height: calc(100% - 50px); overflow-y: auto; box-sizing: border-box;
+    background: rgba(255,255,255,0.95); border-radius: 8px; padding: 6px 10px 8px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.25); font-size: 13px; line-height: 1.35;
+    font-variant-numeric: tabular-nums;
   }
-  #hud .row { display: flex; align-items: center; gap: 6px; }
-  #hud label { cursor: pointer; }
-  #hud select { flex: 1; }
-  #hud .metric { font-weight: 600; }
-  #hud .metric span { float: right; font-variant-numeric: tabular-nums; }
+  #hud section { border-top: 1px solid #e5e5e5; padding-top: 6px; margin-top: 6px; }
+  #hud .head { display: flex; align-items: center; gap: 6px; min-height: 22px; }
+  #hud .head .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #hud .head button {
+    width: 22px; height: 22px; padding: 0; border: 1px solid #ccc; border-radius: 4px;
+    background: #fff; font-size: 15px; line-height: 1; cursor: pointer;
+  }
+  #hud .head button:disabled { opacity: 0.35; cursor: default; }
+  #hud .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
+  #hud .grid.three { grid-template-columns: repeat(3, auto); justify-content: space-between; }
+  #hud .wide { grid-column: 1 / -1; }
+  #hud .k { display: block; color: #666; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+  #hud .v { font-weight: 600; }
+  #hud .row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  #hud select { flex: 1; min-width: 0; }
+  #hud input[type=number] { width: 4em; }
+  #hud label { cursor: pointer; white-space: nowrap; }
   #hud .dim { color: #666; font-size: 11px; }
+  #hud .links { display: flex; justify-content: space-between; gap: 8px; }
+  #hud .links a { color: #1d4ed8; text-decoration: none; font-weight: 600; }
+  #hud .links a:hover { text-decoration: underline; }
+  #eta-ttg { font-size: 15px; }
+  #hud-line { display: none; }
+  /* Collapse modes: data hides the map settings; line keeps one summary line. */
+  #hud[data-mode=data] .settings, #hud[data-mode=data] #wp-hover { display: none; }
+  #hud[data-mode=line] { width: auto; max-width: calc(100% - 20px); padding-bottom: 6px; cursor: pointer; }
+  #hud[data-mode=line] section, #hud[data-mode=line] #status { display: none; }
+  #hud[data-mode=line] #hud-line { display: block; font-weight: 600; }
   .ship-marker { width: 32px; height: 32px; }
   .ship-marker svg { display: block; transform-origin: 50% 50%; transition: transform 0.8s linear; }
-  #dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #999; }
+  #dot { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #999; }
   #dot.live { background: #16a34a; }
   #dot.stale { background: #dc2626; }
-  #hud input[type=number] { width: 4.5em; }
-  #eta-ttg { font-size: 15px; }
 </style>
 </head>
 <body>
 <div id="map"></div>
-<div id="hud">
-  <div class="row">
+<div id="hud" data-mode="full">
+  <div class="head">
     <span id="dot"></span>
-    <span id="status" class="dim">connecting&hellip;</span>
+    <span id="status" class="grow dim">connecting&hellip;</span>
+    <span id="hud-line" class="grow"></span>
+    <button type="button" id="hud-less" title="Show less" aria-label="Show less">&minus;</button>
+    <button type="button" id="hud-more" title="Show more" aria-label="Show more">+</button>
   </div>
-  <div class="row">
-    <select id="basemap">
-      <option value="esri" selected>Esri Ocean</option>
-      <option value="osm">OpenStreetMap</option>
-    </select>
-  </div>
-  <div class="row"><label><input type="checkbox" id="seamarks" checked/> seamarks</label></div>
-  <div class="row"><label><input type="checkbox" id="track" checked/> show ship track</label></div>
-  <div class="row"><label><input type="checkbox" id="waypoints" checked/> show waypoints</label></div>
-  <div class="row"><label><input type="checkbox" id="wp_line" checked/> line to target</label></div>
-  <div class="row"><label><input type="checkbox" id="follow" checked/> follow ship</label></div>
-  <hr style="border:none;border-top:1px solid #ddd;margin:8px 0"/>
-  <div class="metric">Pos <span id="pos" style="font-size:11px">&mdash;</span></div>
-  <div class="metric">SOG <span id="sog">&mdash;</span></div>
-  <div class="metric">COG <span id="cog">&mdash;</span></div>
-  <div class="metric">Fix <span id="fix" style="font-size:11px">&mdash;</span> <span id="fix-age" class="dim"></span></div>
-  <hr style="border:none;border-top:1px solid #ddd;margin:8px 0"/>
-  <div class="row"><select id="eta-target" title="Target for time to go (click a station; right-click or long-press the map for a point)"></select></div>
-  <div class="row dim"><label>planned speed <input type="number" id="eta-speed" min="0" max="50" step="0.5" placeholder="SOG"/> kn</label></div>
-  <div class="metric">Dist <span id="eta-dist">&mdash;</span></div>
-  <div class="metric">TTG <span id="eta-ttg">&mdash;</span></div>
-  <div class="metric">ETA <span id="eta-eta">&mdash;</span></div>
-  <div class="dim" id="eta-note"></div>
-  <div class="dim"><a href="eta">time-to-go list</a></div>
-  <div class="dim" id="last-updated"></div>
-  <div class="dim" id="wp-hover" style="min-height:14px"></div>
+  <section class="grid">
+    <div class="wide"><span class="k">Position</span><span class="v" id="pos">&mdash;</span></div>
+    <div><span class="k">SOG</span><span class="v" id="sog">&mdash;</span></div>
+    <div><span class="k">COG</span><span class="v" id="cog">&mdash;</span></div>
+    <div class="wide"><span class="k">Fix</span><span id="fix">&mdash;</span></div>
+  </section>
+  <section>
+    <div class="row">
+      <select id="eta-target" aria-label="Target" title="Target for time to go (click a station; right-click or long-press the map for a point)"></select>
+      <input type="number" id="eta-speed" min="0" max="50" step="0.5" placeholder="SOG" aria-label="Planned speed (kn)" title="Planned speed in knots (blank: mean SOG)"/><span class="dim">kn</span>
+    </div>
+    <div class="grid three">
+      <div><span class="k">Dist</span><span class="v" id="eta-dist">&mdash;</span></div>
+      <div><span class="k">TTG</span><span class="v" id="eta-ttg">&mdash;</span></div>
+      <div><span class="k">ETA</span><span class="v" id="eta-eta">&mdash;</span></div>
+    </div>
+    <div class="dim" id="eta-note"></div>
+  </section>
+  <section class="settings">
+    <div class="row">
+      <select id="basemap" aria-label="Basemap">
+        <option value="esri" selected>Esri Ocean</option>
+        <option value="osm">OpenStreetMap</option>
+      </select>
+    </div>
+    <div class="grid">
+      <label><input type="checkbox" id="seamarks" checked/> Seamarks</label>
+      <label><input type="checkbox" id="track" checked/> Track</label>
+      <label><input type="checkbox" id="waypoints" checked/> Stations</label>
+      <label><input type="checkbox" id="wp_line" checked/> Target line</label>
+      <label><input type="checkbox" id="follow" checked/> Follow ship</label>
+    </div>
+  </section>
+  <section>
+    <div class="links"><a href="eta">Time to go &rsaquo;</a><a href="about">About</a></div>
+    <div class="dim" id="wp-hover" style="min-height:14px"></div>
+  </section>
 </div>
 <script>
 "use strict";
@@ -334,12 +370,13 @@ function setTarget(t) {
 function renderEta() {
   const r = etaResult;
   const set = (id, text) => { document.getElementById(id).textContent = text; };
-  if (!r) { set("eta-dist", "\u2014"); set("eta-ttg", "\u2014"); set("eta-eta", "\u2014"); return; }
+  if (!r) { set("eta-dist", "\u2014"); set("eta-ttg", "\u2014"); set("eta-eta", "\u2014"); renderLine(); return; }
   const e = estimate(r.distance_nm, r.vmg_kn, r.speed_kn, r.fix_epoch, r.eta_epoch);
   set("eta-dist", fmtNm(e.distance));
   set("eta-ttg", fmtTtg(e.ttg));
   set("eta-eta", fmtEtaUtc(e.etaEpoch));
   set("eta-note", [targetLabel(r), fmtEtaLocal(e.etaEpoch), speedLabel(r)].filter(Boolean).join(" \u00b7 "));
+  renderLine();
 }
 setInterval(renderEta, 5000);
 
@@ -399,7 +436,6 @@ function updateFreshness() {
   const dot = document.getElementById("dot");
   const status = document.getElementById("status");
   const age = lastFixMs === null ? null : Math.max(0, (Date.now() - lastFixMs) / 1000);
-  document.getElementById("fix-age").textContent = age === null ? "" : "(" + ago(age) + ")";
   if (sseState === "connecting") {
     dot.className = ""; status.textContent = "connecting…";
   } else if (sseState === "error") {
@@ -409,7 +445,7 @@ function updateFreshness() {
   } else if (age > staleAfterS) {
     dot.className = "stale"; status.textContent = "no new fix for " + ago(age).replace(" ago", "");
   } else {
-    dot.className = "live"; status.textContent = "live";
+    dot.className = "live"; status.textContent = "live \u00b7 fix " + ago(age);
   }
 }
 setInterval(updateFreshness, 5000);
@@ -422,11 +458,11 @@ function applyPosition(p) {
   document.getElementById("cog").textContent = fmt(p.cog, "\u00b0", 0);
   if (p.t) {
     const d = new Date(p.t);
-    document.getElementById("fix").textContent = d.toISOString().slice(5, 19) + " UTC";
+    document.getElementById("fix").textContent = d.toISOString().slice(0, 19).replace("T", " ") + " UTC";
     lastFixMs = d.getTime();
     updateFreshness();
   }
-  document.getElementById("last-updated").textContent = "updated " + new Date().toLocaleTimeString();
+  renderLine();
 
   rotateShip(currentHeading(p));
   if (!ship) {
@@ -446,6 +482,47 @@ function applyPosition(p) {
     map.getSource("track").setData(trackGeoJSON());
   }
   setWpTrack();
+}
+
+// --- Card size ------------------------------------------------------------
+// full: everything; data: no map settings; line: one summary line. Saved per
+// browser; phones start at data so the card leaves room for the map.
+const HUD_MODES = ["line", "data", "full"];
+const HUD_KEY = "taffrail.hud";
+const hud = document.getElementById("hud");
+
+function setHudMode(mode) {
+  if (!HUD_MODES.includes(mode)) mode = window.innerWidth < 600 ? "data" : "full";
+  hud.dataset.mode = mode;
+  document.getElementById("hud-less").disabled = mode === HUD_MODES[0];
+  document.getElementById("hud-more").disabled = mode === HUD_MODES[HUD_MODES.length - 1];
+}
+
+function stepHud(delta) {
+  const i = HUD_MODES.indexOf(hud.dataset.mode) + delta;
+  if (i < 0 || i >= HUD_MODES.length) return;
+  setHudMode(HUD_MODES[i]);
+  try { localStorage.setItem(HUD_KEY, HUD_MODES[i]); } catch (e) {}
+}
+
+let savedHud = null;
+try { savedHud = localStorage.getItem(HUD_KEY); } catch (e) {}
+setHudMode(savedHud);
+document.getElementById("hud-less").addEventListener("click", (e) => { e.stopPropagation(); stepHud(-1); });
+document.getElementById("hud-more").addEventListener("click", (e) => { e.stopPropagation(); stepHud(1); });
+// The collapsed bar is small; let a tap anywhere on it expand it.
+hud.addEventListener("click", () => { if (hud.dataset.mode === "line") stepHud(1); });
+
+// One-line summary: SOG, COG, and time to go to the target.
+function renderLine() {
+  const parts = [];
+  if (lastPos) parts.push(fmt(lastPos.sog, " kn", 1), fmt(lastPos.cog, "\u00b0", 0));
+  const r = etaResult;
+  if (r && r.target) {
+    const e = estimate(r.distance_nm, r.vmg_kn, r.speed_kn, r.fix_epoch, r.eta_epoch);
+    parts.push((r.target.station || r.target.name) + " " + fmtTtg(e.ttg));
+  }
+  document.getElementById("hud-line").textContent = parts.length ? parts.join(" \u00b7 ") : "waiting for first fix";
 }
 
 // Hover readout: cursor position, or the exact coordinates of the waypoint
