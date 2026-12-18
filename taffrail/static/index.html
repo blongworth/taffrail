@@ -10,46 +10,102 @@
 <script src="vendor/protomaps-basemaps.js"></script>
 <script src="eta.js"></script>
 <style>
-  html, body { margin: 0; height: 100%; font-family: -apple-system, system-ui, sans-serif; }
+  /* Material 3 colour roles (blue seed), light and dark. */
+  :root {
+    --md-primary: #0061a4; --md-on-primary: #fff;
+    --md-secondary-container: #d7e3f7; --md-on-secondary-container: #101c2b;
+    --md-surface: #fdfcff; --md-on-surface: #1a1c1e; --md-on-surface-variant: #43474e;
+    --md-outline: #73777f; --md-outline-variant: #c3c7cf;
+    --md-elevation-2: 0 1px 2px rgba(0,0,0,0.3), 0 2px 6px 2px rgba(0,0,0,0.15);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --md-primary: #9ecaff; --md-on-primary: #003258;
+      --md-secondary-container: #3c4858; --md-on-secondary-container: #d7e3f7;
+      --md-surface: #1e2023; --md-on-surface: #e2e2e6; --md-on-surface-variant: #c3c7cf;
+      --md-outline: #8d9199; --md-outline-variant: #43474e;
+    }
+  }
+  html, body { margin: 0; height: 100%; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
   #map { position: absolute; inset: 0; }
   #hud {
-    position: absolute; top: 10px; right: 10px; z-index: 10; width: 236px;
+    position: absolute; top: 10px; right: 10px; z-index: 10; width: 244px;
     max-height: calc(100% - 50px); overflow-y: auto; box-sizing: border-box;
-    background: rgba(255,255,255,0.95); border-radius: 8px; padding: 6px 10px 8px;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.25); font-size: 13px; line-height: 1.35;
-    font-variant-numeric: tabular-nums;
+    background: var(--md-surface); color: var(--md-on-surface);
+    border-radius: 12px; padding: 4px 10px 8px; box-shadow: var(--md-elevation-2);
+    font-size: 13px; line-height: 1.3; font-variant-numeric: tabular-nums;
   }
-  #hud section { border-top: 1px solid #e5e5e5; padding-top: 6px; margin-top: 6px; }
-  #hud .head { display: flex; align-items: center; gap: 6px; min-height: 22px; }
+  #hud section { border-top: 1px solid var(--md-outline-variant); padding-top: 6px; margin-top: 6px; }
+  #hud .head { display: flex; align-items: center; gap: 6px; min-height: 28px; }
   #hud .head .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #hud .head button {
-    width: 22px; height: 22px; padding: 0; border: 1px solid #ccc; border-radius: 4px;
-    background: #fff; font-size: 15px; line-height: 1; cursor: pointer;
+  /* Icon buttons: round, no border, a state layer on hover. */
+  #hud .icon-btn {
+    flex: none; width: 28px; height: 28px; padding: 2px; margin-right: -4px; border: 0; border-radius: 50%;
+    background: transparent; color: var(--md-on-surface-variant); cursor: pointer;
   }
-  #hud .head button:disabled { opacity: 0.35; cursor: default; }
-  #hud .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
+  #hud .icon-btn svg { display: block; width: 20px; height: 20px; margin: auto; fill: currentColor; }
+  #hud .icon-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--md-on-surface) 8%, transparent); }
+  #hud .icon-btn:disabled { opacity: 0.38; cursor: default; }
+  #hud .grid { display: grid; gap: 3px 10px; }
   #hud .grid.three { grid-template-columns: repeat(3, auto); justify-content: space-between; }
+  #hud .row + .grid.three { margin-top: 6px; }
   #hud .wide { grid-column: 1 / -1; }
-  #hud .k { display: block; color: #666; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
-  #hud .v { font-weight: 600; }
-  #hud .row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-  #hud select { flex: 1; min-width: 0; }
-  #hud input[type=number] { width: 4em; }
-  #hud label { cursor: pointer; white-space: nowrap; }
-  #hud .dim { color: #666; font-size: 11px; }
-  #hud .links { display: flex; justify-content: space-between; gap: 8px; }
-  #hud .links a { color: #1d4ed8; text-decoration: none; font-weight: 600; }
-  #hud .links a:hover { text-decoration: underline; }
-  #eta-ttg { font-size: 15px; }
+  /* Label small over title small. */
+  #hud .k { display: block; color: var(--md-on-surface-variant); font-size: 11px; font-weight: 500; letter-spacing: 0.04em; }
+  #hud .v { font-size: 14px; font-weight: 500; }
+  #eta-ttg { font-size: 15px; font-weight: 600; color: var(--md-primary); }
+  #hud .row { display: flex; align-items: center; gap: 6px; }
+  #hud .dim { color: var(--md-on-surface-variant); font-size: 11px; }
+  #eta-note { margin-top: 3px; }
+  /* Dense outlined fields. */
+  #hud select, #hud .field {
+    box-sizing: border-box; height: 28px; border: 1px solid var(--md-outline); border-radius: 4px;
+    background: transparent; color: inherit; font: inherit;
+  }
+  #hud select {
+    flex: 1; min-width: 0; padding: 0 22px 0 8px; appearance: none; -webkit-appearance: none;
+    background: no-repeat right 3px center / 18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+  }
+  @media (prefers-color-scheme: dark) {
+    #hud select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23c3c7cf' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E"); }
+  }
+  #hud select option { color: #1a1c1e; }
+  #hud .field { display: flex; align-items: center; width: 64px; flex: none; padding: 0 6px; gap: 2px; }
+  #hud .field input { width: 100%; min-width: 0; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; outline: none; }
+  #hud .field span { color: var(--md-on-surface-variant); font-size: 11px; }
+  #hud .field input { -moz-appearance: textfield; appearance: textfield; }
+  #hud .field input::-webkit-inner-spin-button, #hud .field input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  #hud select:focus-visible, #hud .field:focus-within { outline: 2px solid var(--md-primary); outline-offset: -2px; border-color: transparent; }
+  /* Filter chips: a checkbox hidden inside a label; checked is a tonal fill, unchecked an outline. */
+  #hud .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  #hud .chip input { position: absolute; opacity: 0; pointer-events: none; }
+  #hud .chip span {
+    display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 7px;
+    border: 1px solid var(--md-outline); border-radius: 8px; cursor: pointer; user-select: none;
+    color: var(--md-on-surface-variant); font-size: 11.5px; font-weight: 500;
+  }
+  #hud .chip input:checked + span {
+    background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent;
+  }
+  #hud .chip input:focus-visible + span { outline: 2px solid var(--md-primary); outline-offset: 1px; }
+  /* Text buttons for the page links. */
+  #hud .links { display: flex; justify-content: space-between; margin: -2px -8px -4px; }
+  #hud .links a {
+    display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: 14px;
+    color: var(--md-primary); text-decoration: none; font-weight: 500;
+  }
+  #hud .links a:hover { background: color-mix(in srgb, var(--md-primary) 8%, transparent); }
+  #wp-hover { margin-top: 4px; }
+  #wp-hover:empty { display: none; }
   #hud-line { display: none; }
   /* Collapse modes: data hides the map settings; line keeps one summary line. */
   #hud[data-mode=data] .settings, #hud[data-mode=data] #wp-hover { display: none; }
-  #hud[data-mode=line] { width: auto; max-width: calc(100% - 20px); padding-bottom: 6px; cursor: pointer; }
+  #hud[data-mode=line] { width: auto; max-width: calc(100% - 20px); padding-bottom: 4px; border-radius: 20px; cursor: pointer; }
   #hud[data-mode=line] section, #hud[data-mode=line] #status { display: none; }
-  #hud[data-mode=line] #hud-line { display: block; font-weight: 600; }
+  #hud[data-mode=line] #hud-line { display: block; font-size: 14px; font-weight: 500; }
   .ship-marker { width: 32px; height: 32px; }
   .ship-marker svg { display: block; transform-origin: 50% 50%; transition: transform 0.8s linear; }
-  #dot { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #999; }
+  #dot { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--md-outline); }
   #dot.live { background: #16a34a; }
   #dot.stale { background: #dc2626; }
 </style>
@@ -61,19 +117,19 @@
     <span id="dot"></span>
     <span id="status" class="grow dim">connecting&hellip;</span>
     <span id="hud-line" class="grow"></span>
-    <button type="button" id="hud-less" title="Show less" aria-label="Show less">&minus;</button>
-    <button type="button" id="hud-more" title="Show more" aria-label="Show more">+</button>
+    <button type="button" class="icon-btn" id="hud-less" title="Show less" aria-label="Show less"><svg viewBox="0 0 24 24"><path d="M19 13H5v-2h14v2z"/></svg></button>
+    <button type="button" class="icon-btn" id="hud-more" title="Show more" aria-label="Show more"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></button>
   </div>
-  <section class="grid">
+  <section class="grid three">
     <div class="wide"><span class="k">Position</span><span class="v" id="pos">&mdash;</span></div>
     <div><span class="k">SOG</span><span class="v" id="sog">&mdash;</span></div>
     <div><span class="k">COG</span><span class="v" id="cog">&mdash;</span></div>
-    <div class="wide"><span class="k">Fix</span><span id="fix">&mdash;</span></div>
+    <div><span class="k">Fix</span><span class="v" id="fix">&mdash;</span></div>
   </section>
   <section>
     <div class="row">
       <select id="eta-target" aria-label="Target" title="Target for time to go (click a station; right-click or long-press the map for a point)"></select>
-      <input type="number" id="eta-speed" min="0" max="50" step="0.5" placeholder="SOG" aria-label="Planned speed (kn)" title="Planned speed in knots (blank: mean SOG)"/><span class="dim">kn</span>
+      <label class="field" title="Planned speed in knots (blank: mean SOG)"><input type="number" id="eta-speed" min="0" max="50" step="0.5" placeholder="SOG" aria-label="Planned speed (kn)"/><span>kn</span></label>
     </div>
     <div class="grid three">
       <div><span class="k">Dist</span><span class="v" id="eta-dist">&mdash;</span></div>
@@ -89,17 +145,17 @@
         <option value="osm">OpenStreetMap</option>
       </select>
     </div>
-    <div class="grid">
-      <label><input type="checkbox" id="seamarks" checked/> Seamarks</label>
-      <label><input type="checkbox" id="track" checked/> Track</label>
-      <label><input type="checkbox" id="waypoints" checked/> Stations</label>
-      <label><input type="checkbox" id="wp_line" checked/> Target line</label>
-      <label><input type="checkbox" id="follow" checked/> Follow ship</label>
+    <div class="chips">
+      <label class="chip"><input type="checkbox" id="seamarks" checked/><span>Seamarks</span></label>
+      <label class="chip"><input type="checkbox" id="track" checked/><span>Track</span></label>
+      <label class="chip"><input type="checkbox" id="waypoints" checked/><span>Stations</span></label>
+      <label class="chip"><input type="checkbox" id="wp_line" checked/><span>Target line</span></label>
+      <label class="chip"><input type="checkbox" id="follow" checked/><span>Follow</span></label>
     </div>
   </section>
   <section>
     <div class="links"><a href="eta">Time to go &rsaquo;</a><a href="about">About</a></div>
-    <div class="dim" id="wp-hover" style="min-height:14px"></div>
+    <div class="dim" id="wp-hover"></div>
   </section>
 </div>
 <script>
@@ -352,7 +408,7 @@ function populateTargetSelect() {
     const o = document.createElement("option");
     o.value = value; o.textContent = label; sel.appendChild(o);
   };
-  add("auto", "Auto (station ahead)");
+  add("auto", "Auto: next station");
   if (etaTarget.mode === "point") {
     add("point", "Point " + etaTarget.lat.toFixed(4) + "\u00b0, " + etaTarget.lon.toFixed(4) + "\u00b0");
   }
@@ -458,7 +514,9 @@ function applyPosition(p) {
   document.getElementById("cog").textContent = fmt(p.cog, "\u00b0", 0);
   if (p.t) {
     const d = new Date(p.t);
-    document.getElementById("fix").textContent = d.toISOString().slice(0, 19).replace("T", " ") + " UTC";
+    const fixEl = document.getElementById("fix");
+    fixEl.textContent = d.toISOString().slice(11, 19) + "Z";
+    fixEl.title = d.toISOString().slice(0, 19).replace("T", " ") + " UTC";
     lastFixMs = d.getTime();
     updateFreshness();
   }

@@ -5,17 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Taffrail — About</title>
 <style>
-  :root { color-scheme: light dark; --fg: #111; --bg: #fff; --dim: #666; --line: #ddd; }
-  @media (prefers-color-scheme: dark) { :root { --fg: #eee; --bg: #111; --dim: #999; --line: #333; } }
-  html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: -apple-system, system-ui, sans-serif; line-height: 1.5; }
+  :root {
+    color-scheme: light dark;
+    --md-primary: #0061a4; --md-secondary-container: #d7e3f7; --md-on-secondary-container: #101c2b;
+    --md-surface: #fdfcff; --md-on-surface: #1a1c1e; --md-on-surface-variant: #43474e;
+    --md-outline: #73777f; --md-outline-variant: #c3c7cf;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --md-primary: #9ecaff; --md-secondary-container: #3c4858; --md-on-secondary-container: #d7e3f7;
+      --md-surface: #1a1c1e; --md-on-surface: #e2e2e6; --md-on-surface-variant: #c3c7cf;
+      --md-outline: #8d9199; --md-outline-variant: #43474e;
+    }
+  }
+  html, body { margin: 0; background: var(--md-surface); color: var(--md-on-surface); font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
+  nav { display: flex; gap: 4px; margin: 0 -8px 12px; padding-bottom: 6px; border-bottom: 1px solid var(--md-outline-variant); }
+  nav a { padding: 4px 8px; border-radius: 14px; color: var(--md-primary); text-decoration: none; font-size: 14px; font-weight: 500; }
+  nav a:hover { background: color-mix(in srgb, var(--md-primary) 8%, transparent); }
+  body { line-height: 1.5; }
   main { max-width: 640px; margin: 0 auto; padding: 16px; }
-  nav { display: flex; gap: 16px; font-size: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-  a { color: inherit; }
-  h1 { font-size: 22px; margin: 16px 0 4px; }
-  h2 { font-size: 16px; margin: 20px 0 4px; }
+  main a { color: var(--md-primary); }
+  h1 { font-size: 22px; font-weight: 500; margin: 16px 0 4px; }
+  h2 { font-size: 16px; font-weight: 500; margin: 20px 0 4px; }
   p, li { font-size: 15px; }
   ul { padding-left: 1.2em; }
-  .dim { color: var(--dim); }
+  .dim { color: var(--md-on-surface-variant); }
   .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: baseline; }
 </style>
 </head>
