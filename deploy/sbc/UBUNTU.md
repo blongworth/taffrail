@@ -154,6 +154,36 @@ Open `http://taffrail-box.local:8090` (or the box's IP) from a laptop on the shi
 LAN. Pull the power cord once and confirm the box boots and the tracker comes
 back without help.
 
+## 8. Wall screen (optional)
+
+To show aibol's large-print schedule (`#display`, aibol README "Wall screen")
+on a monitor plugged into the box, without installing a desktop: Ubuntu Frame
+is a full-screen display server, and WPE WebKit Mir Kiosk is a browser that
+runs on it. Both are snaps and start at boot as services, with no login.
+
+```bash
+sudo snap install ubuntu-frame wpe-webkit-mir-kiosk
+sudo snap set wpe-webkit-mir-kiosk url='http://localhost:8080/#display?n=5'
+sudo snap set ubuntu-frame daemon=true
+sudo snap set wpe-webkit-mir-kiosk daemon=true
+```
+
+- Keep the single quotes around the URL; the shell would mangle `#` and `?`.
+- `localhost:8080` is aibol's own port (its `port` setting), so the screen
+  doesn't depend on nginx. `http://localhost/aibol/#display` works too once
+  `setup_proxy.sh` has run.
+- To change the page, run `snap set wpe-webkit-mir-kiosk url=...` again. `n`
+  sets how many stations are shown.
+- Screen stays black: `snap connections wpe-webkit-mir-kiosk` should show
+  `wayland` connected to `ubuntu-frame`; if not,
+  `sudo snap connect wpe-webkit-mir-kiosk:wayland ubuntu-frame:wayland`.
+  `journalctl -u snap.ubuntu-frame.daemon` shows display errors.
+- Turn it off: `sudo snap set wpe-webkit-mir-kiosk daemon=false` and
+  `sudo snap set ubuntu-frame daemon=false`.
+
+Check it: reboot with the monitor attached and confirm the schedule comes back
+full screen without help.
+
 ## Updating
 
 ```bash
