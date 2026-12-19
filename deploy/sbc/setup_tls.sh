@@ -69,3 +69,6 @@ systemctl restart taffrail.service
 
 port=$(grep -E '^LIVE_PORT=' "$ENV_FILE" | cut -d= -f2 || true)
 echo "== done: https://$TLS_HOSTNAME:${port:-8090}/health"
+if [[ -e /etc/nginx/sites-enabled/taffrail-ship ]]; then
+  echo "   re-run setup_proxy.sh to serve https://$TLS_HOSTNAME/ (taffrail and aibol on port 443)"
+fi

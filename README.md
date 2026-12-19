@@ -303,7 +303,8 @@ curl https://box1.tracker.example.org:8090/health
 on `LIVE_PORT`. Re-running it is safe.
 
 **Renewal.** Whenever certbot renews the certificate, the deploy hook copies
-the new one and restarts the tracker. A renewal that doesn't go through certbot
+the new one, restarts the tracker and reloads nginx (the HTTPS proxy, "One
+address for the ship"). A renewal that doesn't go through certbot
 on the box (files copied in by hand) needs `setup_tls.sh` re-run. Renewal needs
 internet, so check the expiry before sailing (`sudo certbot certificates`, or
 `openssl x509 -enddate -noout -in /var/lib/taffrail/tls/fullchain.pem`):
@@ -343,12 +344,22 @@ sudo /opt/taffrail/deploy/sbc/setup_proxy.sh
 ```
 
 Run it after both installs, and again after `setup_tls.sh` or a port change: it
-reads `LIVE_PORT`/`SSL_CERTFILE` from `/etc/taffrail.env` and `port` from the
-active aibol cruise's settings (`AIBOL_CRUISE` in `/etc/default/aibol`; 8080 if
-unset). Keep aibol's port the same from cruise to cruise. It replaces nginx's default site and opens port 80 if `ufw`
+reads `LIVE_PORT`/`SSL_CERTFILE`/`TLS_HOSTNAME` from `/etc/taffrail.env` and
+`port` from the active aibol cruise's settings (`AIBOL_CRUISE` in
+`/etc/default/aibol`; 8080 if unset). Keep aibol's port the same from cruise to cruise. It replaces nginx's default site and opens port 80 if `ufw`
 is active. Each app still answers on its own port too; the watch app keeps using
 taffrail's HTTPS port directly. The pages use relative URLs, so they work both
 ways.
+
+**HTTPS.** Once the box has its certificate (see "HTTPS on the ship box"), the
+same routes are served on `https://<TLS_HOSTNAME>/` (port 443, opened in `ufw`
+if active), so the schedule and editor get HTTPS too; aibol itself needs no
+change. `http://<TLS_HOSTNAME>/` redirects there. Any other `http://` address
+(the box's IP, `<box>.local`) keeps working without a redirect, so the pages
+still open on a ship where the name doesn't resolve. nginx reads the
+certificate straight from `/etc/letsencrypt/live/<TLS_HOSTNAME>/`, and
+`tls_deploy_hook.sh` reloads it after each renewal. Until the certificate is
+there, `setup_proxy.sh` serves HTTP only; re-run it once the files arrive.
 
 ## Time to go / ETA
 
