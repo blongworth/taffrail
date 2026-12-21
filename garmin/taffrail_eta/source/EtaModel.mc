@@ -13,7 +13,7 @@ module EtaModel {
 
     // Fetch timing (seconds). The main view fetches ARRIVAL_MARGIN_S after the
     // server expects the next fix (next_fix_epoch), so each fetch picks up a new
-    // fix: every 10 s with 10 s averaging, every 60 s with the default 60 s.
+    // fix: every 10 s with 10 s averaging, every 60 s with 60 s (the Pico).
     const ARRIVAL_MARGIN_S = 8;   // fix reaches the server: batching + network
     const FETCH_MIN_S = 10;       // never more often than this
     const FETCH_MAX_S = 120;      // never less often (target or server changes)

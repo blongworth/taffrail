@@ -371,7 +371,7 @@ def test_eta_to_station_from_mean_sog(client, stations):
     assert r["target"] == {"mode": "station", "station": "L5", "name": "LTER5", "lat": 40.9, "lon": -70.88}
     assert r["distance_nm"] == pytest.approx(6.0, abs=0.01)
     assert r["bearing_deg"] == 180.0
-    assert (r["speed_kn"], r["speed_source"]) == (10.0, "sog_30min")
+    assert (r["speed_kn"], r["speed_source"]) == (10.0, "sog_1min")
     assert r["ttg_s"] == pytest.approx(2160, abs=5)
     assert r["fix_epoch"] == int(fix_time.timestamp())
     assert r["eta_epoch"] == r["fix_epoch"] + r["ttg_s"]

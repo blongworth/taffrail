@@ -48,8 +48,9 @@ LOG = logging.getLogger(__name__)
 LIVE_DIR = Path(__file__).parent / "static"
 LIVE_REFRESH_SECONDS = float(os.getenv("LIVE_REFRESH_SECONDS", "10"))
 # The map flags the feed stale when the newest fix is older than this. Fixes
-# arrive once per averaging window (AVERAGE_SECONDS, default 60) and are
-# stamped at its midpoint, so ~3 windows avoids false alarms from one gap.
+# arrive once per averaging window (AVERAGE_SECONDS: 10 s on the collector,
+# 60 s on the Pico) and are stamped at its midpoint, so 3 min avoids false
+# alarms from a gap of a few windows.
 STALE_AFTER_SECONDS = float(os.getenv("STALE_AFTER_SECONDS", "180"))
 # Station list (CSV; README "Stations"), e.g. the NES-LTER API's
 # https://nes-lter-api.whoi.edu/api/stations/file.csv. Unset: no stations.
@@ -64,7 +65,7 @@ BASEMAP_FILE = "basemap.pmtiles"
 # /api/eta defaults when a client names no target or speed.
 ETA_DEFAULT_TARGET = os.getenv("ETA_DEFAULT_TARGET", "auto")  # "auto" or a station id
 ETA_PLANNED_SPEED_KN = os.getenv("ETA_PLANNED_SPEED_KN")  # unset: use recent mean SOG
-ETA_SOG_MINUTES = float(os.getenv("ETA_SOG_MINUTES", "30"))
+ETA_SOG_MINUTES = float(os.getenv("ETA_SOG_MINUTES", "1"))
 # Site settings for the pages: the name in the browser tab, and where the map
 # opens before the first fix ("lon,lat"; the default is a world view).
 TRACKER_TITLE = os.getenv("TRACKER_TITLE", "Taffrail")

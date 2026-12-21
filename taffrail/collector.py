@@ -24,7 +24,7 @@ DEFAULT_PORT = 4000
 DEFAULT_SERIAL_BAUD = 4800
 # Average fixes into UTC-aligned windows of this many seconds (see averaging.py).
 # 0 stores every fix as received, including both halves of a GGA/RMC pair.
-AVERAGE_SECONDS = int(os.getenv("AVERAGE_SECONDS", "60"))
+AVERAGE_SECONDS = int(os.getenv("AVERAGE_SECONDS", "10"))
 # TCP read timeout: how often the read loop wakes to close a due averaging
 # window when no data (or no valid fix) is arriving.
 SOURCE_POLL_SECONDS = 1.0

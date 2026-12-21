@@ -84,7 +84,8 @@ the app can reach):
 ## Averaging
 
 GPS receivers send fixes at 1 Hz. Both the desktop collector and the Pico
-average them into windows of `AVERAGE_SECONDS` (default 60) aligned to the UTC
+average them into windows of `AVERAGE_SECONDS` (default 10 on the collector,
+60 on the Pico) aligned to the UTC
 clock (12:00:00–12:00:59, 12:01:00–…), and store or send one fix per window:
 
 - `fix_time` is the window midpoint (12:00:30); `received_at` is when the
@@ -102,15 +103,15 @@ clock (12:00:00–12:00:59, 12:01:00–…), and store or send one fix per windo
 `AVERAGE_SECONDS=0` stores every fix as received. The averaging code is
 `taffrail/averaging.py`; the Pico runs the same file.
 
-Because fixes now arrive once a minute, the map flags the feed stale only when
-the newest fix is older than `STALE_AFTER_SECONDS` (default 180, about three
+Because fixes arrive once per window, the map flags the feed stale only when
+the newest fix is older than `STALE_AFTER_SECONDS` (default 180, three Pico
 windows). Raise it if you use a longer averaging window.
 
 ## Run without Railway
 
 Everything runs on laptops with SQLite; Railway is only "the shore laptop in
-the cloud". For quick tests, set `AVERAGE_SECONDS=10` so a fix appears every
-10 s instead of every minute.
+the cloud". The collector's default `AVERAGE_SECONDS=10` already gives a fix
+every 10 s, so quick tests need no change.
 
 **One laptop, fake GPS** (the simulator sends 1 Hz GGA + RMC at 10 kn, 045°):
 
@@ -370,7 +371,7 @@ target, which is one of:
 - **auto**: the nearest station within ±30° of the ship's course, more than
   0.5 nm away, so the station you're on is skipped.
 
-Speed is the mean SOG over the last 30 min unless you give a planned speed.
+Speed is the mean SOG over the last minute (`ETA_SOG_MINUTES`) unless you give a planned speed.
 There's no TTG when the ship is stopped (under 0.5 kn). The ETA counts from the
 fix time, so clients count TTG down between updates.
 
@@ -403,7 +404,7 @@ unknown:
   angle between COG and the bearing; negative when moving away). Between
   fixes the map, the `/eta` page and the watch dead-reckon with it: the
   distance shrinks at the VMG, and TTG is that distance at the speed basis;
-- `speed_kn` and `speed_source` (`sog_30min` or `planned`);
+- `speed_kn` and `speed_source` (`sog_1min` or `planned`);
 - `fix_time`, `fix_epoch`, `fix_age_s` and `stale`;
 - `next_fix_epoch`: when the source should send its next fix (newest
   `received_at` plus the median gap between recent fixes), so clients can
@@ -592,8 +593,8 @@ phone, which fetches `/api/eta`. So:
 The glance never fetches. It shows the last data the widget fetched, counted
 down, and dims it when the fix is more than 5 min old. While the widget is
 open it fetches about 8 s after each new fix should reach the server
-(`next_fix_epoch`): every 10 s with `AVERAGE_SECONDS=10`, every 60 s with the
-default. It never fetches more often than every 10 s or less often than every
+(`next_fix_epoch`): every 10 s with the collector's default
+`AVERAGE_SECONDS=10`, every 60 s with the Pico's. It never fetches more often than every 10 s or less often than every
 2 min, retries every 10 s for a minute when a fix is late, then drops to every
 60 s while the source is quiet, and never sends overlapping requests.
 
@@ -675,7 +676,7 @@ DATABASE_URL=postgresql+psycopg://user:password@host:5432/dbname
 TRACKER_API_URL=https://your-web-service.up.railway.app
 TRACKER_INGEST_TOKEN=change-me
 COLLECT=1                 # same as --collect
-AVERAGE_SECONDS=60          # 0 = store every fix
+AVERAGE_SECONDS=10          # 0 = store every fix
 STALE_AFTER_SECONDS=180     # map flags the feed stale past this fix age
 LIVE_HOST=127.0.0.1
 LIVE_PORT=8090
@@ -686,7 +687,7 @@ MAP_CENTER=-70.65,41.55     # lon,lat the map opens on before the first fix; uns
 MAP_ZOOM=8                  # zoom for MAP_CENTER (unset: 2)
 ETA_DEFAULT_TARGET=auto     # /api/eta target when none is given: auto or a station id
 ETA_PLANNED_SPEED_KN=       # unset: mean SOG; set to use a planned speed by default
-ETA_SOG_MINUTES=30          # window for the mean SOG
+ETA_SOG_MINUTES=1           # window for the mean SOG
 STATIONS_CACHE_PATH=data/stations.json   # last fetched station list (offline fallback)
 BASEMAP_DIR=data/tiles      # holds basemap.pmtiles for the offline basemap
 SSL_CERTFILE=               # with SSL_KEYFILE: serve HTTPS on LIVE_PORT

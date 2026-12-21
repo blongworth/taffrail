@@ -1,4 +1,4 @@
-"""Average 1 Hz GPS fixes into UTC-aligned windows (default 60 s).
+"""Average 1 Hz GPS fixes into UTC-aligned windows (the caller picks the length).
 
 Shared by the desktop collector and the Pico firmware: this file is copied
 as-is to the Pico, so it must stay CircuitPython-compatible. It imports only
