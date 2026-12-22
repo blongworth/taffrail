@@ -639,7 +639,11 @@ For Railway, attach Postgres. Railway will provide `DATABASE_URL`; the app autom
 uv run pytest                                   # SQLite; Postgres variants are skipped
 docker compose up -d --wait postgres            # throwaway local Postgres (compose.yaml)
 TEST_DATABASE_URL=postgresql://taffrail:taffrail@127.0.0.1:5432/taffrail_test uv run pytest
+uv run ruff check . && uv run ruff format --check .   # lint and format check
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs ruff and the full test suite,
+SQLite and Postgres, on every push.
 
 The compose database is also handy for running the app against Postgres the
 way Railway does:

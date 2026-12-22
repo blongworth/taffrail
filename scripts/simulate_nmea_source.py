@@ -38,7 +38,12 @@ def nmea_lat_lon(lat: float, lon: float) -> tuple[str, str, str, str]:
     lon_deg = int(lon_abs)
     lat_min = (lat_abs - lat_deg) * 60
     lon_min = (lon_abs - lon_deg) * 60
-    return f"{lat_deg:02d}{lat_min:07.4f}", lat_dir, f"{lon_deg:03d}{lon_min:07.4f}", lon_dir
+    return (
+        f"{lat_deg:02d}{lat_min:07.4f}",
+        lat_dir,
+        f"{lon_deg:03d}{lon_min:07.4f}",
+        lon_dir,
+    )
 
 
 def sentence(body: str) -> str:
@@ -54,12 +59,18 @@ def fix_sentences(lat: float, lon: float, sog: float, cog: float) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Fake NMEA GPS (TCP server or serial port)")
+    parser = argparse.ArgumentParser(
+        description="Fake NMEA GPS (TCP server or serial port)"
+    )
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=4000)
-    parser.add_argument("--serial", help="write to this serial port instead of serving TCP")
+    parser.add_argument(
+        "--serial", help="write to this serial port instead of serving TCP"
+    )
     parser.add_argument("--baud", type=int, default=4800)
-    parser.add_argument("--interval", type=float, default=1.0, help="seconds between fixes")
+    parser.add_argument(
+        "--interval", type=float, default=1.0, help="seconds between fixes"
+    )
     parser.add_argument("--speed-kn", type=float, default=10.0)
     parser.add_argument("--course-deg", type=float, default=45.0)
     args = parser.parse_args()
@@ -73,7 +84,11 @@ def main() -> None:
         while True:
             yield fix_sentences(lat, lon, args.speed_kn, args.course_deg)
             lat += step_m * math.cos(course) / METERS_PER_DEG_LAT
-            lon += step_m * math.sin(course) / (METERS_PER_DEG_LAT * math.cos(math.radians(lat)))
+            lon += (
+                step_m
+                * math.sin(course)
+                / (METERS_PER_DEG_LAT * math.cos(math.radians(lat)))
+            )
             time.sleep(args.interval)
 
     if args.serial:

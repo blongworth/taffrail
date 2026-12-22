@@ -53,7 +53,7 @@ def test_without_averaging_every_valid_fix_is_logged(engine, sample_lines):
 def test_averaging_stores_one_row_per_utc_window(engine, monkeypatch):
     monkeypatch.setattr(collector, "AVERAGE_SECONDS", 60)
     start = datetime(2026, 11, 15, 12, 0, 20, tzinfo=timezone.utc)
-    for s in range(0, 160):  # 12:00:20 .. 12:02:59 at 1 Hz, GGA + RMC each second
+    for s in range(160):  # 12:00:20 .. 12:02:59 at 1 Hz, GGA + RMC each second
         lines = nmea_gen.sentences(s, start=start).decode().splitlines()
         for line in lines:
             collector.process_nmea_line(

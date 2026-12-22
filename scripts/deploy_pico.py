@@ -105,7 +105,9 @@ def deploy(drive: Path, skip_libs: bool = False) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--path", type=Path, help="CIRCUITPY mount point (default: auto-detect)")
+    parser.add_argument(
+        "--path", type=Path, help="CIRCUITPY mount point (default: auto-detect)"
+    )
     parser.add_argument("--skip-libs", action="store_true", help="don't run circup")
     args = parser.parse_args()
 

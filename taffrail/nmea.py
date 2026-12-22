@@ -21,7 +21,9 @@ def _fix_datetime(msg: Any) -> str | None:
     return None
 
 
-def parse_line(line: str, received_at: datetime | None = None) -> tuple[dict | None, dict | None]:
+def parse_line(
+    line: str, received_at: datetime | None = None
+) -> tuple[dict | None, dict | None]:
     """Parse an NMEA sentence once.
 
     Returns ``(navigation, position)`` where each is a normalized dict or
@@ -67,7 +69,10 @@ def _extract_position(msg: Any, raw: str, received_at: datetime | None) -> dict 
     # Reject receiver-flagged invalid fixes: RMC status V, GGA quality 0.
     if getattr(msg, "status", "A") != "A":
         return None
-    if getattr(msg, "sentence_type", None) == "GGA" and _int_or_none(getattr(msg, "gps_qual", None)) == 0:
+    if (
+        getattr(msg, "sentence_type", None) == "GGA"
+        and _int_or_none(getattr(msg, "gps_qual", None)) == 0
+    ):
         return None
 
     return {

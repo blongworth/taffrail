@@ -168,6 +168,7 @@ reflashing CircuitPython itself. Even that can usually be avoided from the REPL:
 
 ```python
 import microcontroller
+
 microcontroller.on_next_reset(microcontroller.RunMode.UF2)
 microcontroller.reset()
 ```

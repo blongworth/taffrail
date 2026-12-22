@@ -65,7 +65,9 @@ forward_state = Table(
 # A resent fix (HTTP retry after a lost response, MQTT QoS 1 redelivery) has
 # the same received_at and raw sentence, so this makes inserts idempotent.
 UNIQUE_FIX_INDEX = "uq_positions_received_at_raw"
-_CREATE_UNIQUE_FIX_INDEX = text(f"CREATE UNIQUE INDEX IF NOT EXISTS {UNIQUE_FIX_INDEX} ON positions (received_at, raw)")
+_CREATE_UNIQUE_FIX_INDEX = text(
+    f"CREATE UNIQUE INDEX IF NOT EXISTS {UNIQUE_FIX_INDEX} ON positions (received_at, raw)"
+)
 
 
 def database_url() -> str:
@@ -171,7 +173,11 @@ def track_positions(
             return []
         # Every step-th row plus the newest: at most max_points rows.
         step = 1 if total <= max_points else math.ceil(total / (max_points - 1))
-        rn = func.row_number().over(order_by=(window.c.received_at, window.c.id)).label("rn")
+        rn = (
+            func.row_number()
+            .over(order_by=(window.c.received_at, window.c.id))
+            .label("rn")
+        )
         numbered = select(window, rn).subquery()
         stmt = (
             select(*[numbered.c[c.name] for c in positions.columns])
@@ -194,7 +200,11 @@ def latest_positions(n: int = 1, engine: Engine | None = None) -> list[dict]:
     Each dict adds `display_time` = fix_time with received_at as fallback.
     """
     engine = engine or get_engine()
-    stmt = select(positions).order_by(positions.c.received_at.desc(), positions.c.id.desc()).limit(n)
+    stmt = (
+        select(positions)
+        .order_by(positions.c.received_at.desc(), positions.c.id.desc())
+        .limit(n)
+    )
     with engine.connect() as conn:
         rows = conn.execute(stmt).mappings().all()
     result = []
@@ -211,7 +221,9 @@ def latest_position(engine: Engine | None = None) -> dict | None:
     return rows[0] if rows else None
 
 
-def get_forward_cursor(name: str = DEFAULT_FORWARD_TARGET, engine: Engine | None = None) -> int:
+def get_forward_cursor(
+    name: str = DEFAULT_FORWARD_TARGET, engine: Engine | None = None
+) -> int:
     """Highest positions.id already forwarded to `name`; 0 if nothing has been sent."""
     engine = engine or get_engine()
     stmt = select(forward_state.c.last_id).where(forward_state.c.name == name)
@@ -220,14 +232,21 @@ def get_forward_cursor(name: str = DEFAULT_FORWARD_TARGET, engine: Engine | None
     return last_id or 0
 
 
-def unsent_positions(after_id: int, limit: int = 50, engine: Engine | None = None) -> list[dict]:
+def unsent_positions(
+    after_id: int, limit: int = 50, engine: Engine | None = None
+) -> list[dict]:
     """Positions with id > after_id, oldest first, as JSON-ready dicts.
 
     Times are ISO 8601 UTC strings. `id` is included so the caller can advance
     the cursor; the ingest API ignores it.
     """
     engine = engine or get_engine()
-    stmt = select(positions).where(positions.c.id > after_id).order_by(positions.c.id).limit(limit)
+    stmt = (
+        select(positions)
+        .where(positions.c.id > after_id)
+        .order_by(positions.c.id)
+        .limit(limit)
+    )
     with engine.connect() as conn:
         rows = conn.execute(stmt).mappings().all()
     result = []
@@ -240,11 +259,15 @@ def unsent_positions(after_id: int, limit: int = 50, engine: Engine | None = Non
     return result
 
 
-def mark_forwarded(last_id: int, name: str = DEFAULT_FORWARD_TARGET, engine: Engine | None = None) -> None:
+def mark_forwarded(
+    last_id: int, name: str = DEFAULT_FORWARD_TARGET, engine: Engine | None = None
+) -> None:
     """Record that every position up to and including last_id reached `name`."""
     engine = engine or get_engine()
     stmt = _insert(engine, forward_state).values(name=name, last_id=last_id)
-    stmt = stmt.on_conflict_do_update(index_elements=["name"], set_={"last_id": last_id})
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["name"], set_={"last_id": last_id}
+    )
     with engine.begin() as conn:
         conn.execute(stmt)
 

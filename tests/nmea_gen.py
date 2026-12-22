@@ -26,8 +26,8 @@ def sentences(
     Pico simulator stubs out the time module while the firmware runs.
     """
     t = start + timedelta(seconds=second)
-    hms = "%02d%02d%02d" % (t.hour, t.minute, t.second)
-    dmy = "%02d%02d%02d" % (t.day, t.month, t.year % 100)
+    hms = f"{t.hour:02d}{t.minute:02d}{t.second:02d}"
+    dmy = f"{t.day:02d}{t.month:02d}{t.year % 100:02d}"
     lat = "41%07.4f" % (31.56 + second * 0.001)
     quality, status = ("1", "A") if valid else ("0", "V")
     lines = [

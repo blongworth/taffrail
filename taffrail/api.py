@@ -53,7 +53,9 @@ def ingest_batch(payload: dict[str, Any] | str | bytes) -> int:
 def _check_token(authorization: str | None) -> None:
     expected_token = os.getenv("TRACKER_INGEST_TOKEN")
     if expected_token and authorization != f"Bearer {expected_token}":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid ingest token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid ingest token"
+        )
 
 
 router = APIRouter()
@@ -68,7 +70,11 @@ def health() -> dict[str, Any]:
     """
     latest = latest_position()
     last_fix_at = latest["received_at"] if latest else None
-    age = (datetime.now(timezone.utc) - last_fix_at).total_seconds() if last_fix_at else None
+    age = (
+        (datetime.now(timezone.utc) - last_fix_at).total_seconds()
+        if last_fix_at
+        else None
+    )
     return {
         "status": "ok",
         "database": db_label(),
@@ -85,4 +91,3 @@ def create_positions(
     _check_token(authorization)
     count = ingest_batch(body.model_dump())
     return {"status": "created", "count": count}
-

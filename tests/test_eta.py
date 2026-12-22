@@ -24,7 +24,9 @@ def station(name, lat, lon):
 
 
 def test_distance_one_minute_of_latitude_is_one_nm():
-    assert distance_nm(41.0, -70.88, 41.0 + 1 / 60, -70.88) == pytest.approx(1.0, rel=1e-3)
+    assert distance_nm(41.0, -70.88, 41.0 + 1 / 60, -70.88) == pytest.approx(
+        1.0, rel=1e-3
+    )
     assert distance_nm(41.0, -70.88, 41.0, -70.88) == 0
 
 
@@ -74,7 +76,10 @@ def test_predict_next_wraps_around_north():
 
 
 def test_mean_sog_ignores_nulls():
-    assert mean_sog([{"speed_knots": 8.0}, {"speed_knots": None}, {"speed_knots": 10.0}]) == 9.0
+    assert (
+        mean_sog([{"speed_knots": 8.0}, {"speed_knots": None}, {"speed_knots": 10.0}])
+        == 9.0
+    )
     assert mean_sog([{"speed_knots": None}, {}]) is None
     assert mean_sog([]) is None
 
@@ -92,7 +97,9 @@ def test_vmg():
     assert vmg(10.0, 240.0, 180.0) == pytest.approx(5.0)  # 60 deg off
     assert vmg(10.0, 90.0, 180.0) == pytest.approx(0.0, abs=1e-9)  # abeam
     assert vmg(10.0, 0.0, 180.0) == pytest.approx(-10.0)  # moving away
-    assert vmg(10.0, 350.0, 10.0) == pytest.approx(10.0 * 0.9396926)  # wraps through north
+    assert vmg(10.0, 350.0, 10.0) == pytest.approx(
+        10.0 * 0.9396926
+    )  # wraps through north
     assert vmg(None, 180.0, 180.0) is None
     assert vmg(10.0, None, 180.0) is None
 
@@ -102,7 +109,12 @@ def test_next_fix_time():
     every_10s = [t0 - timedelta(seconds=10 * i) for i in range(4)]
     assert next_fix_time(every_10s) == t0 + timedelta(seconds=10)
     # One outage among the gaps: the median still says 10 s.
-    with_outage = [t0, t0 - timedelta(seconds=10), t0 - timedelta(hours=3), t0 - timedelta(hours=3, seconds=10)]
+    with_outage = [
+        t0,
+        t0 - timedelta(seconds=10),
+        t0 - timedelta(hours=3),
+        t0 - timedelta(hours=3, seconds=10),
+    ]
     assert next_fix_time(with_outage) == t0 + timedelta(seconds=10)
     assert next_fix_time([t0]) is None
     assert next_fix_time([]) is None

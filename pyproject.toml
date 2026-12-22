@@ -29,6 +29,7 @@ dev = [
     "circup>=3.2.0",
     "httpx2>=2.14.0",
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [tool.pytest.ini_options]
@@ -36,3 +37,13 @@ filterwarnings = [
     # FastAPI's telemetry imports a deprecated opentelemetry module; fix is upstream.
     "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning",
 ]
+
+[tool.ruff.lint]
+ignore = [
+    # Catch-alls are deliberate: the map falls back to cached stations, and the
+    # Pico firmware must keep running (or reboot cleanly) whatever fails.
+    "BLE001",
+]
+
+[tool.uv]
+required-version = ">=0.13"

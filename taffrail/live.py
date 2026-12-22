@@ -28,11 +28,12 @@ import math
 import os
 import threading
 import time
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from io import StringIO
 from pathlib import Path
-from typing import Any, AsyncIterator
+from typing import Any
 
 import requests
 from fastapi import FastAPI, HTTPException, Query
@@ -41,7 +42,15 @@ from fastapi.staticfiles import StaticFiles
 
 from .api import router as ingest_router
 from .db import get_engine, latest_positions, track_positions
-from .eta import bearing_deg, distance_nm, mean_sog, next_fix_time, predict_next, time_to_go, vmg
+from .eta import (
+    bearing_deg,
+    distance_nm,
+    mean_sog,
+    next_fix_time,
+    predict_next,
+    time_to_go,
+    vmg,
+)
 
 LOG = logging.getLogger(__name__)
 
@@ -112,7 +121,9 @@ def _heading(row: dict, prev: dict | None) -> float | None:
         return float(row["course_deg"])
     if prev is None:
         return None
-    return bearing_deg(prev["latitude"], prev["longitude"], row["latitude"], row["longitude"])
+    return bearing_deg(
+        prev["latitude"], prev["longitude"], row["latitude"], row["longitude"]
+    )
 
 
 async def _position_stream() -> AsyncIterator[str]:
@@ -167,7 +178,9 @@ def load_waypoints() -> list[dict[str, Any]]:
             stations = _fetch_waypoints()
         except Exception as exc:
             _waypoints_retry_at = time.monotonic() + WAYPOINTS_RETRY_SECONDS
-            LOG.warning("Station list fetch failed (%s); using %s", exc, STATIONS_CACHE_PATH)
+            LOG.warning(
+                "Station list fetch failed (%s); using %s", exc, STATIONS_CACHE_PATH
+            )
             return _read_station_cache()
         _waypoints = stations
         _write_station_cache(stations)
@@ -237,10 +250,16 @@ def _map_view() -> tuple[float, float, float]:
         lon, lat = (float(v) for v in MAP_CENTER.split(","))
         zoom = float(MAP_ZOOM)
     except ValueError:
-        LOG.warning("Bad MAP_CENTER=%r or MAP_ZOOM=%r; using a world view", MAP_CENTER, MAP_ZOOM)
+        LOG.warning(
+            "Bad MAP_CENTER=%r or MAP_ZOOM=%r; using a world view", MAP_CENTER, MAP_ZOOM
+        )
         return DEFAULT_MAP_VIEW
     if not (-180 <= lon <= 180 and -90 <= lat <= 90 and 0 <= zoom <= 22):
-        LOG.warning("MAP_CENTER=%r or MAP_ZOOM=%r out of range; using a world view", MAP_CENTER, MAP_ZOOM)
+        LOG.warning(
+            "MAP_CENTER=%r or MAP_ZOOM=%r out of range; using a world view",
+            MAP_CENTER,
+            MAP_ZOOM,
+        )
         return DEFAULT_MAP_VIEW
     return lon, lat, zoom
 
@@ -301,7 +320,10 @@ def positions(
 ) -> list[dict]:
     """Positions within the last `window_hours`, thinned to at most `max_points`."""
     since = datetime.now(timezone.utc) - timedelta(hours=window_hours)
-    return [_compact_position(row) for row in track_positions(since=since, max_points=max_points)]
+    return [
+        _compact_position(row)
+        for row in track_positions(since=since, max_points=max_points)
+    ]
 
 
 @app.get("/eta")
@@ -337,7 +359,9 @@ def _speed(speed_kn: float | None, now: datetime) -> tuple[float | None, str]:
         return speed_kn, "planned"
     if ETA_PLANNED_SPEED_KN:
         return float(ETA_PLANNED_SPEED_KN), "planned"
-    recent = track_positions(since=now - timedelta(minutes=ETA_SOG_MINUTES), max_points=10000)
+    recent = track_positions(
+        since=now - timedelta(minutes=ETA_SOG_MINUTES), max_points=10000
+    )
     return mean_sog(recent), f"sog_{ETA_SOG_MINUTES:g}min"
 
 
@@ -351,13 +375,21 @@ def _eta_fields(fix: dict | None, lat: float, lon: float, speed: float | None) -
     ETA counts from the fix time, not now, so clients can count down from it.
     """
     if fix is None:
-        return {"distance_nm": None, "bearing_deg": None, "ttg_s": None, "eta": None, "eta_epoch": None}
+        return {
+            "distance_nm": None,
+            "bearing_deg": None,
+            "ttg_s": None,
+            "eta": None,
+            "eta_epoch": None,
+        }
     d = distance_nm(fix["latitude"], fix["longitude"], lat, lon)
     ttg = time_to_go(d, speed)
     eta = fix["display_time"] + timedelta(seconds=ttg) if ttg is not None else None
     return {
         "distance_nm": round(d, 2),
-        "bearing_deg": round(bearing_deg(fix["latitude"], fix["longitude"], lat, lon), 1),
+        "bearing_deg": round(
+            bearing_deg(fix["latitude"], fix["longitude"], lat, lon), 1
+        ),
         "ttg_s": ttg,
         "eta": eta.isoformat() if eta else None,
         "eta_epoch": _epoch(eta),
@@ -401,20 +433,32 @@ def eta(
     if (lat is None) != (lon is None):
         raise HTTPException(status_code=422, detail="lat and lon go together")
     now = datetime.now(timezone.utc)
-    rows = latest_positions(4)  # newest for the fix and heading, all four for the cadence
+    rows = latest_positions(
+        4
+    )  # newest for the fix and heading, all four for the cadence
     fix = rows[0] if rows else None
     heading = _heading(fix, rows[1] if len(rows) > 1 else None) if fix else None
     reason = None
 
     if lat is not None:
-        target = {"mode": "point", "station": None, "name": name or "Point", "lat": lat, "lon": lon}
+        target = {
+            "mode": "point",
+            "station": None,
+            "name": name or "Point",
+            "lat": lat,
+            "lon": lon,
+        }
     else:
-        wanted = station or (None if ETA_DEFAULT_TARGET == "auto" else ETA_DEFAULT_TARGET)
+        wanted = station or (
+            None if ETA_DEFAULT_TARGET == "auto" else ETA_DEFAULT_TARGET
+        )
         stations = _stations()
         if wanted is not None:
             match = next((s for s in stations if s["station"] == wanted), None)
             if match is None:
-                raise HTTPException(status_code=404, detail=f"Unknown station {wanted!r}")
+                raise HTTPException(
+                    status_code=404, detail=f"Unknown station {wanted!r}"
+                )
             target = {"mode": "station", **_target(match)}
         elif fix is None:
             target, reason = None, "no position yet"
@@ -464,7 +508,9 @@ def eta_stations(speed_kn: float | None = Query(None, gt=0, le=50)) -> dict[str,
     for s in stations:
         fields = _eta_fields(fix, s["lat"], s["lon"], speed)
         made_good = (
-            vmg(fix.get("speed_knots"), heading, fields["bearing_deg"]) if fix is not None else None
+            vmg(fix.get("speed_knots"), heading, fields["bearing_deg"])
+            if fix is not None
+            else None
         )
         result.append(
             {

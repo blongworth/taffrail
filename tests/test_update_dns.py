@@ -5,7 +5,9 @@ import importlib.util
 import pytest
 from conftest import ROOT
 
-spec = importlib.util.spec_from_file_location("update_dns", ROOT / "deploy" / "sbc" / "update_dns.py")
+spec = importlib.util.spec_from_file_location(
+    "update_dns", ROOT / "deploy" / "sbc" / "update_dns.py"
+)
 update_dns = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(update_dns)
 
@@ -45,15 +47,25 @@ def test_creates_missing_record_unproxied():
         (
             "POST",
             "/zones/z1/dns_records",
-            {"type": "A", "name": HOST, "content": "192.168.20.50", "ttl": 60, "proxied": False},
+            {
+                "type": "A",
+                "name": HOST,
+                "content": "192.168.20.50",
+                "ttl": 60,
+                "proxied": False,
+            },
         )
     ]
 
 
 def test_updates_record_when_box_moves_to_another_ship():
-    api = FakeCloudflare(records=[{"id": "r1", "name": HOST, "content": "192.168.20.50"}])
+    api = FakeCloudflare(
+        records=[{"id": "r1", "name": HOST, "content": "192.168.20.50"}]
+    )
     assert update_dns.upsert_a_record(api, HOST, "10.1.4.23") == "updated"
-    assert api.writes() == [("PATCH", "/zones/z1/dns_records/r1", {"content": "10.1.4.23"})]
+    assert api.writes() == [
+        ("PATCH", "/zones/z1/dns_records/r1", {"content": "10.1.4.23"})
+    ]
 
 
 def test_same_address_writes_nothing():
@@ -66,7 +78,10 @@ def test_finds_delegated_subzone_before_parent():
     api = FakeCloudflare(zone="tracker.example.org")
     update_dns.upsert_a_record(api, HOST, "10.1.4.23")
     lookups = [c[1] for c in api.calls if c[1].startswith("/zones?")]
-    assert lookups == ["/zones?name=box1.tracker.example.org", "/zones?name=tracker.example.org"]
+    assert lookups == [
+        "/zones?name=box1.tracker.example.org",
+        "/zones?name=tracker.example.org",
+    ]
 
 
 def test_no_zone_is_an_error():
