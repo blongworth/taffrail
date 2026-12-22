@@ -76,7 +76,10 @@ def test_pages_use_site_title_and_map_center(client, monkeypatch):
         assert "<title>R/V &lt;Test&gt; &amp; Co \u2014" in page
 
 
-@pytest.mark.parametrize(("center", "zoom"), [("nonsense", "8"), ("-70.65", "8"), ("-200,41", "8"), ("-70,41", "zoomy")])
+@pytest.mark.parametrize(
+    ("center", "zoom"),
+    [("nonsense", "8"), ("-70.65", "8"), ("-200,41", "8"), ("-70,41", "zoomy")],
+)
 def test_bad_map_center_falls_back_to_world_view(client, monkeypatch, center, zoom):
     monkeypatch.setattr(live, "MAP_CENTER", center)
     monkeypatch.setattr(live, "MAP_ZOOM", zoom)
@@ -317,9 +320,8 @@ def test_bad_collector_config_stops_startup(engine, monkeypatch):
     monkeypatch.setenv("COLLECT", "1")
     monkeypatch.setenv("NMEA_SOURCE", "tcp")
     monkeypatch.delenv("NMEA_HOST", raising=False)
-    with pytest.raises(ValueError, match="NMEA_HOST"):
-        with TestClient(live.app):
-            pass
+    with pytest.raises(ValueError, match="NMEA_HOST"), TestClient(live.app):
+        pass
     assert not started.is_set()
 
 
@@ -334,13 +336,43 @@ def test_no_collector_without_collect(engine, monkeypatch):
 # --- ETA ----------------------------------------------------------------------
 
 ETA_STATIONS = [
-    {"station": "L1", "name": "LTER1", "lat": 41.2, "lon": -70.88, "depth_m": 30.0},  # behind
-    {"station": "L5", "name": "LTER5", "lat": 40.9, "lon": -70.88, "depth_m": 60.0},  # 6 nm ahead
-    {"station": "L9", "name": "LTER9", "lat": 40.5, "lon": -70.88, "depth_m": 90.0},  # 30 nm ahead
+    {
+        "station": "L1",
+        "name": "LTER1",
+        "lat": 41.2,
+        "lon": -70.88,
+        "depth_m": 30.0,
+    },  # behind
+    {
+        "station": "L5",
+        "name": "LTER5",
+        "lat": 40.9,
+        "lon": -70.88,
+        "depth_m": 60.0,
+    },  # 6 nm ahead
+    {
+        "station": "L9",
+        "name": "LTER9",
+        "lat": 40.5,
+        "lon": -70.88,
+        "depth_m": 90.0,
+    },  # 30 nm ahead
 ]
 ETA_KEYS = {
-    "target", "reason", "distance_nm", "bearing_deg", "ttg_s", "eta", "eta_epoch",
-    "vmg_kn", "speed_kn", "speed_source", "fix_time", "fix_epoch", "fix_age_s", "stale",
+    "target",
+    "reason",
+    "distance_nm",
+    "bearing_deg",
+    "ttg_s",
+    "eta",
+    "eta_epoch",
+    "vmg_kn",
+    "speed_kn",
+    "speed_source",
+    "fix_time",
+    "fix_epoch",
+    "fix_age_s",
+    "stale",
     "next_fix_epoch",
 }
 
@@ -356,10 +388,18 @@ def steaming_south(client, minutes=10, sog=10.0, cog=180.0):
     fixes = []
     for i in range(minutes):
         t = (now - timedelta(seconds=30 + 60 * i)).isoformat()
-        fixes.append({
-            **FIX, "received_at": t, "fix_time": t, "latitude": 41.0 + i * sog / 3600,
-            "longitude": -70.88, "speed_knots": sog, "course_deg": cog, "raw": f"$eta{i}",
-        })
+        fixes.append(
+            {
+                **FIX,
+                "received_at": t,
+                "fix_time": t,
+                "latitude": 41.0 + i * sog / 3600,
+                "longitude": -70.88,
+                "speed_knots": sog,
+                "course_deg": cog,
+                "raw": f"$eta{i}",
+            }
+        )
     assert client.post("/positions/batch", json={"positions": fixes}).status_code == 201
     return now - timedelta(seconds=30)
 
@@ -368,7 +408,13 @@ def test_eta_to_station_from_mean_sog(client, stations):
     fix_time = steaming_south(client)
     r = client.get("/api/eta?station=L5").json()
     assert set(r) == ETA_KEYS
-    assert r["target"] == {"mode": "station", "station": "L5", "name": "LTER5", "lat": 40.9, "lon": -70.88}
+    assert r["target"] == {
+        "mode": "station",
+        "station": "L5",
+        "name": "LTER5",
+        "lat": 40.9,
+        "lon": -70.88,
+    }
     assert r["distance_nm"] == pytest.approx(6.0, abs=0.01)
     assert r["bearing_deg"] == 180.0
     assert (r["speed_kn"], r["speed_source"]) == (10.0, "sog_1min")
@@ -381,10 +427,14 @@ def test_eta_to_station_from_mean_sog(client, stations):
     assert r["next_fix_epoch"] == r["fix_epoch"] + 60  # fixes a minute apart
 
 
-@pytest.mark.parametrize(("cog", "expected"), [(240.0, 5.0), (0.0, -10.0)])  # 60 deg off; away
+@pytest.mark.parametrize(
+    ("cog", "expected"), [(240.0, 5.0), (0.0, -10.0)]
+)  # 60 deg off; away
 def test_eta_vmg_off_course(client, stations, cog, expected):
     steaming_south(client, cog=cog)
-    assert client.get("/api/eta?station=L5").json()["vmg_kn"] == pytest.approx(expected, abs=0.01)
+    assert client.get("/api/eta?station=L5").json()["vmg_kn"] == pytest.approx(
+        expected, abs=0.01
+    )
 
 
 def test_eta_planned_speed_overrides_sog(client, stations, monkeypatch):
@@ -393,7 +443,9 @@ def test_eta_planned_speed_overrides_sog(client, stations, monkeypatch):
     assert (r["speed_kn"], r["speed_source"]) == (12.0, "planned")
     assert r["ttg_s"] == pytest.approx(1800, abs=5)
     monkeypatch.setattr(live, "ETA_PLANNED_SPEED_KN", "6")
-    assert client.get("/api/eta?station=L5").json()["ttg_s"] == pytest.approx(3600, abs=5)
+    assert client.get("/api/eta?station=L5").json()["ttg_s"] == pytest.approx(
+        3600, abs=5
+    )
 
 
 def test_eta_auto_predicts_nearest_station_ahead(client, stations):
@@ -419,9 +471,15 @@ def test_eta_default_target_from_env(client, stations, monkeypatch):
 
 def test_eta_to_point(client, monkeypatch):
     steaming_south(client)
-    monkeypatch.setattr(live, "load_waypoints", lambda: [])  # stations not needed
+    monkeypatch.setattr(live, "load_waypoints", list)  # stations not needed
     r = client.get("/api/eta?lat=41.1&lon=-70.88&name=Buoy").json()
-    assert r["target"] == {"mode": "point", "station": None, "name": "Buoy", "lat": 41.1, "lon": -70.88}
+    assert r["target"] == {
+        "mode": "point",
+        "station": None,
+        "name": "Buoy",
+        "lat": 41.1,
+        "lon": -70.88,
+    }
     assert r["bearing_deg"] == pytest.approx(0, abs=0.1)
     assert client.get("/api/eta?lat=41.1").status_code == 422
 
@@ -429,7 +487,7 @@ def test_eta_to_point(client, monkeypatch):
 def test_eta_errors(client, stations, monkeypatch):
     steaming_south(client)
     assert client.get("/api/eta?station=NOPE").status_code == 404
-    monkeypatch.setattr(live, "load_waypoints", lambda: [])
+    monkeypatch.setattr(live, "load_waypoints", list)
     assert client.get("/api/eta?station=L5").status_code == 503
     assert client.get("/api/eta/stations").status_code == 503
 
@@ -450,11 +508,24 @@ def test_eta_stations_nearest_first(client, stations):
     body = client.get("/api/eta/stations").json()
     rows = body["stations"]
     assert [r["station"] for r in rows] == ["L5", "L1", "L9"]
-    assert set(rows[0]) == {"station", "name", "distance_nm", "ttg_s", "eta", "eta_epoch", "vmg_kn"}
+    assert set(rows[0]) == {
+        "station",
+        "name",
+        "distance_nm",
+        "ttg_s",
+        "eta",
+        "eta_epoch",
+        "vmg_kn",
+    }
     assert rows[0]["ttg_s"] == pytest.approx(2160, abs=5)
     # Steaming south: closing on L5 ahead, opening from L1 behind.
-    assert rows[0]["vmg_kn"] == pytest.approx(10.0) and rows[1]["vmg_kn"] == pytest.approx(-10.0)
-    assert body["speed_kn"] == 10.0 and body["fix_epoch"] == rows[0]["eta_epoch"] - rows[0]["ttg_s"]
+    assert rows[0]["vmg_kn"] == pytest.approx(10.0) and rows[1][
+        "vmg_kn"
+    ] == pytest.approx(-10.0)
+    assert (
+        body["speed_kn"] == 10.0
+        and body["fix_epoch"] == rows[0]["eta_epoch"] - rows[0]["ttg_s"]
+    )
 
 
 def test_eta_page_and_script_served(client):
@@ -478,12 +549,19 @@ def test_pages_use_relative_urls(client):
 
     for path in ("/", "/eta", "/eta.js", "/about"):
         text = client.get(path).text
-        assert not re.findall(r"""["'`]/(?:api|track|tiles|vendor|eta|about)\b""", text), path
+        assert not re.findall(
+            r"""["'`]/(?:api|track|tiles|vendor|eta|about)\b""", text
+        ), path
         assert "location.origin" not in text, path
 
 
 GARMIN_SAMPLE = (
-    Path(__file__).resolve().parents[1] / "garmin" / "taffrail_eta" / "resources" / "jsonData" / "eta_sample.json"
+    Path(__file__).resolve().parents[1]
+    / "garmin"
+    / "taffrail_eta"
+    / "resources"
+    / "jsonData"
+    / "eta_sample.json"
 )
 
 
@@ -496,7 +574,9 @@ def _shape(value):
 
 def _same_shape(real, sample):
     if isinstance(sample, dict) and isinstance(real, dict):
-        return set(real) == set(sample) and all(_same_shape(real[k], sample[k]) for k in sample)
+        return set(real) == set(sample) and all(
+            _same_shape(real[k], sample[k]) for k in sample
+        )
     return real is None or sample is None or type(real) is type(sample)
 
 
@@ -509,6 +589,10 @@ def test_garmin_sample_matches_api(client, stations):
         "auto": client.get("/api/eta").json(),
     }
     for name in ("station", "auto"):
-        assert _same_shape(real[name], sample[name]), (name, _shape(real[name]), _shape(sample[name]))
+        assert _same_shape(real[name], sample[name]), (
+            name,
+            _shape(real[name]),
+            _shape(sample[name]),
+        )
     for case in sample.values():
         assert set(case) == ETA_KEYS

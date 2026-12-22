@@ -173,9 +173,33 @@ def test_averaging_module_is_circuitpython_safe():
 
 # CircuitPython's math module (shared-bindings/math); notably no hypot, dist, or isclose.
 CIRCUITPYTHON_MATH = {
-    "acos", "asin", "atan", "atan2", "ceil", "copysign", "cos", "degrees", "e",
-    "exp", "fabs", "floor", "fmod", "frexp", "isfinite", "isinf", "isnan", "ldexp",
-    "log", "modf", "pi", "pow", "radians", "sin", "sqrt", "tan", "trunc",
+    "acos",
+    "asin",
+    "atan",
+    "atan2",
+    "ceil",
+    "copysign",
+    "cos",
+    "degrees",
+    "e",
+    "exp",
+    "fabs",
+    "floor",
+    "fmod",
+    "frexp",
+    "isfinite",
+    "isinf",
+    "isnan",
+    "ldexp",
+    "log",
+    "modf",
+    "pi",
+    "pow",
+    "radians",
+    "sin",
+    "sqrt",
+    "tan",
+    "trunc",
 }
 
 

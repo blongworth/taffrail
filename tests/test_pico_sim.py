@@ -54,7 +54,9 @@ class World:
         self.led: list[bool] = []  # every LED write
         self.posts: list[list[dict]] = []
         self.attempts = 0
-        self.stall = False  # sends time out after 5 s, wrapped like adafruit_requests does
+        self.stall = (
+            False  # sends time out after 5 s, wrapped like adafruit_requests does
+        )
         self.uart_kwargs: dict = {}
         self.radio = None
         self.hooks: dict[int, callable] = {}
@@ -378,7 +380,11 @@ def test_window_closes_on_time_when_gps_stops(run_firmware, gps):
 
 
 def status_lines(capsys) -> list[str]:
-    return [line for line in capsys.readouterr().out.splitlines() if line.startswith("Status:")]
+    return [
+        line
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("Status:")
+    ]
 
 
 @pytest.mark.parametrize(
@@ -452,7 +458,10 @@ def test_stalled_sends_report_the_cause(run_firmware, capsys):
     world.hooks[60] = lambda w: setattr(w, "stall", False)
     run_firmware(world)
     out = capsys.readouterr().out
-    assert "Send failed: RuntimeError('Repeated socket failures') from OSError(116) after 5.0 s" in out
+    assert (
+        "Send failed: RuntimeError('Repeated socket failures') from OSError(116) after 5.0 s"
+        in out
+    )
     # The UART buffer holds more NMEA (~8 s at 9600 baud) than a stalled send blocks the loop for.
     assert world.uart_kwargs["receiver_buffer_size"] >= 8192
     assert len(set(delivered(world))) >= 20  # everything caught up afterwards

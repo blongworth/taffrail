@@ -53,11 +53,15 @@ def source_config(
     this before starting the collector thread, so a bad config stops the app
     instead of leaving it serving a map that never updates.
     """
-    source = os.getenv("NMEA_SOURCE", "serial" if os.getenv("NMEA_SERIAL_PORT") else "tcp").lower()
+    source = os.getenv(
+        "NMEA_SOURCE", "serial" if os.getenv("NMEA_SERIAL_PORT") else "tcp"
+    ).lower()
     if source == "tcp":
         host = host or os.getenv("NMEA_HOST")
         if not host:
-            raise ValueError("NMEA_SOURCE=tcp requires NMEA_HOST (the ship's NMEA server address)")
+            raise ValueError(
+                "NMEA_SOURCE=tcp requires NMEA_HOST (the ship's NMEA server address)"
+            )
         port = port or int(os.getenv("NMEA_PORT", str(DEFAULT_PORT)))
         return source, host, port
     if source == "serial":
@@ -83,7 +87,11 @@ def collect_forever(
     if source == "tcp":
         LOG.info("Starting TCP NMEA collector for %s:%s -> %s", host, port, sink)
     else:
-        LOG.info("Starting serial NMEA collector for %s -> %s", os.environ["NMEA_SERIAL_PORT"], sink)
+        LOG.info(
+            "Starting serial NMEA collector for %s -> %s",
+            os.environ["NMEA_SERIAL_PORT"],
+            sink,
+        )
 
     if api_url:
         _ensure_forwarder(api_url)
@@ -113,7 +121,9 @@ def collect_forever(
                 LOG.debug("NMEA source still unavailable (%s)", exc)
         except Exception:
             _source_failures += 1
-            LOG.exception("NMEA collector error; reconnecting in %.0fs", reconnect_seconds)
+            LOG.exception(
+                "NMEA collector error; reconnecting in %.0fs", reconnect_seconds
+            )
         # Source down: still close a window whose end has passed.
         close_due_window()
         time.sleep(reconnect_seconds)
@@ -123,7 +133,9 @@ def _source_connected(description: str) -> None:
     """Log the (re)connection and reset the failure count."""
     global _source_failures
     if _source_failures:
-        LOG.info("Connected to %s after %d failed attempts", description, _source_failures)
+        LOG.info(
+            "Connected to %s after %d failed attempts", description, _source_failures
+        )
     else:
         LOG.info("Connected to %s", description)
     _source_failures = 0
@@ -137,7 +149,7 @@ def _collect_tcp_once(host: str, port: int) -> None:
         while True:
             try:
                 chunk = sock.recv(4096)
-            except socket.timeout:  # quiet source: still close a due window
+            except TimeoutError:  # quiet source: still close a due window
                 close_due_window()
                 continue
             if not chunk:
@@ -237,7 +249,9 @@ def _ensure_forwarder(api_url: str) -> None:
     """Start the background thread that forwards unsent fixes to the API."""
     global _forwarder_thread
     if _forwarder_thread is None or not _forwarder_thread.is_alive():
-        _forwarder_thread = threading.Thread(target=_forward_loop, args=(api_url,), daemon=True)
+        _forwarder_thread = threading.Thread(
+            target=_forward_loop, args=(api_url,), daemon=True
+        )
         _forwarder_thread.start()
 
 
@@ -250,7 +264,9 @@ def _forward_loop(api_url: str) -> None:
             sent = _forward_once(session, api_url)
         except (requests.RequestException, ForwardError) as exc:
             backoff = min(max(backoff * 2, 2.0), MAX_BACKOFF_SECONDS)
-            LOG.warning("Forwarding to %s failed (%s); retrying in %.0fs", api_url, exc, backoff)
+            LOG.warning(
+                "Forwarding to %s failed (%s); retrying in %.0fs", api_url, exc, backoff
+            )
             time.sleep(backoff)
             continue
         except Exception:

@@ -75,23 +75,25 @@ class Health:
         return "no_data"
 
     def led_code(self, now, wifi_up):
-        return led_code(self.gps_state(now), wifi_up, self.send_ok, self.clock_source != "unset")
+        return led_code(
+            self.gps_state(now), wifi_up, self.send_ok, self.clock_source != "unset"
+        )
 
     def status_line(self, now, wifi_up, queued, mem_free):
         """One console line summarizing the interval since the last call; resets the counts."""
         gps = self.gps_state(now)
-        gps_part = "gps={} lines={} fixes={}".format(gps, self.lines, self.fixes)
+        gps_part = f"gps={gps} lines={self.lines} fixes={self.fixes}"
         if gps != "ok":
-            gps_part += " bytes={}".format(self.bytes)
+            gps_part += f" bytes={self.bytes}"
             last = _printable(self.last_line)
             if last:
-                gps_part += " last={}".format(last)
+                gps_part += f" last={last}"
         if self.send_ok is None:
             send = "-"
         elif self.send_ok:
             send = "ok"
         else:
-            send = "failing ({})".format(self.send_error)
+            send = f"failing ({self.send_error})"
         self._reset_counts()
         return "Status: {} | wifi={} send={} queued={} | clock={} | mem={}".format(
             gps_part,

@@ -12,22 +12,20 @@ averaging.py (copied from taffrail/; shared with the collector).
 
 import gc
 import os
+import ssl
 import time
 import traceback
 
+import adafruit_ntp
+import adafruit_requests
 import board
 import busio
 import digitalio
 import microcontroller
 import rtc
 import socketpool
-import ssl
 import watchdog
 import wifi
-
-import adafruit_ntp
-import adafruit_requests
-
 from averaging import Averager, epoch_from_parts
 from fixes import FixBuffer, FixFilter, ascii_text, fix_time_parts, iso_utc, weekday
 from status import LED_FLICKER, Health, led_on
@@ -110,7 +108,9 @@ def iso_utc_now():
 def epoch_now():
     """UTC epoch seconds from the RTC (computed, so no port's time.time() epoch matters)."""
     t = time.localtime()
-    return epoch_from_parts(t.tm_year, t.tm_mon, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec)
+    return epoch_from_parts(
+        t.tm_year, t.tm_mon, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec
+    )
 
 
 def set_clock(parts):
@@ -166,7 +166,9 @@ def ensure_wifi():
     print("Connecting to WiFi:", WIFI_SSID)
     feed_watchdog()
     try:
-        wifi.radio.connect(WIFI_SSID, WIFI_PASSWORD, timeout=WIFI_CONNECT_TIMEOUT_SECONDS)
+        wifi.radio.connect(
+            WIFI_SSID, WIFI_PASSWORD, timeout=WIFI_CONNECT_TIMEOUT_SECONDS
+        )
     except Exception as exc:
         print("WiFi unavailable:", exc)
         return False
@@ -188,7 +190,10 @@ def send_batch(session, batch):
         headers["Authorization"] = "Bearer " + INGEST_TOKEN
     endpoint = INGEST_URL.rstrip("/") + "/positions/batch"
     response = session.post(
-        endpoint, json={"positions": batch}, headers=headers, timeout=HTTP_TIMEOUT_SECONDS
+        endpoint,
+        json={"positions": batch},
+        headers=headers,
+        timeout=HTTP_TIMEOUT_SECONDS,
     )
     try:
         code = response.status_code
@@ -197,8 +202,8 @@ def send_batch(session, batch):
     if code == 201:
         return None
     if code in (401, 403):
-        return "HTTP {} (check TRACKER_INGEST_TOKEN)".format(code)
-    return "HTTP {}".format(code)
+        return f"HTTP {code} (check TRACKER_INGEST_TOKEN)"
+    return f"HTTP {code}"
 
 
 def free_memory():
@@ -234,7 +239,9 @@ def flush(session, pending):
         if error:
             print(
                 "Send failed: {}{} after {:.1f} s".format(
-                    error, "" if cause is None else " from " + repr(cause), time.monotonic() - started
+                    error,
+                    "" if cause is None else " from " + repr(cause),
+                    time.monotonic() - started,
                 )
             )
             return error
@@ -247,7 +254,11 @@ def queue_fix(pending, position):
     position["received_at"] = iso_utc_now()
     if pending.add(position, free_memory()) and pending.dropped % 60 == 1:
         print("RAM buffer full; dropped", pending.dropped, "oldest fixes so far")
-    print("Fix: {:.5f}, {:.5f} {}".format(position["latitude"], position["longitude"], position["raw"][:24]))
+    print(
+        "Fix: {:.5f}, {:.5f} {}".format(
+            position["latitude"], position["longitude"], position["raw"][:24]
+        )
+    )
 
 
 def run():
@@ -268,7 +279,11 @@ def run():
     # ~8 s at 9600 baud, past HTTP_TIMEOUT_SECONDS, so a stalled send costs
     # no GPS samples.
     uart = busio.UART(
-        tx=None, rx=UART_RX, baudrate=BAUD, timeout=UART_POLL_SECONDS, receiver_buffer_size=UART_BUFFER_BYTES
+        tx=None,
+        rx=UART_RX,
+        baudrate=BAUD,
+        timeout=UART_POLL_SECONDS,
+        receiver_buffer_size=UART_BUFFER_BYTES,
     )
     fixes = FixFilter()
     averager = Averager(AVERAGE_SECONDS) if AVERAGE_SECONDS > 0 else None
@@ -302,7 +317,8 @@ def run():
                 # GPS time is authoritative UTC: set (and hourly re-set) the RTC from
                 # any valid RMC.
                 if fixes.gps_time and (
-                    clock_synced_at is None or time.monotonic() - clock_synced_at > CLOCK_RESYNC_SECONDS
+                    clock_synced_at is None
+                    or time.monotonic() - clock_synced_at > CLOCK_RESYNC_SECONDS
                 ):
                     parts = fix_time_parts(fixes.gps_time)
                     if parts:
@@ -328,11 +344,18 @@ def run():
 
         now = time.monotonic()
         # A full batch flushes early only while sends succeed; otherwise honor the backoff.
-        if len(pending) and (now >= next_flush or (health.send_ok is not False and len(pending) >= BATCH_SIZE)):
+        if len(pending) and (
+            now >= next_flush
+            or (health.send_ok is not False and len(pending) >= BATCH_SIZE)
+        ):
             error = flush(session, pending)
             health.on_send(error)
             # Back off while sends fail so a dead link doesn't stall UART reads every flush.
-            retry_seconds = FLUSH_SECONDS if error is None else min(retry_seconds * 2, MAX_RETRY_SECONDS)
+            retry_seconds = (
+                FLUSH_SECONDS
+                if error is None
+                else min(retry_seconds * 2, MAX_RETRY_SECONDS)
+            )
             next_flush = now + retry_seconds
 
         if now >= next_wifi_check:  # a query to the WiFi chip; once a second is plenty

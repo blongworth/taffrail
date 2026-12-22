@@ -8,11 +8,21 @@ from __future__ import annotations
 
 import ast
 from datetime import date
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
 from fixes import FixBuffer, FixFilter, ascii_text, fix_time_parts, iso_utc, weekday
-from status import LED_FLICKER, LED_NETWORK, LED_NO_FIX, LED_NO_GPS, LED_OK, Health, led_code, led_on
+from status import (
+    LED_FLICKER,
+    LED_NETWORK,
+    LED_NO_FIX,
+    LED_NO_GPS,
+    LED_OK,
+    Health,
+    led_code,
+    led_on,
+)
 
 FIRMWARE = Path(__file__).resolve().parents[1] / "firmware" / "pico_nmea_tracker"
 
@@ -155,7 +165,9 @@ def test_status_line_reports_and_resets_counts():
     h.on_line(20, "$GPRMC,120000.00,V,,,,,,,151126,,,N*4E\r", True, None)
     h.on_send("HTTP 401 (check TRACKER_INGEST_TOKEN)")
     line = h.status_line(20, False, 4, None)
-    assert line.startswith("Status: gps=no_fix lines=1 fixes=0 bytes=70 last=$GPRMC,120000.00,V,")
+    assert line.startswith(
+        "Status: gps=no_fix lines=1 fixes=0 bytes=70 last=$GPRMC,120000.00,V,"
+    )
     assert line.endswith(
         "| wifi=down send=failing (HTTP 401 (check TRACKER_INGEST_TOKEN)) queued=4 | clock=gps | mem=-"
     )
@@ -176,7 +188,9 @@ def test_led_code_priority():
     assert led_code("ok", True, None, True) == LED_OK  # nothing sent yet
     assert led_code("ok", False, True, True) == LED_NETWORK
     assert led_code("ok", True, False, True) == LED_NETWORK
-    assert led_code("ok", True, True, False) == LED_NO_FIX  # fix but no date for the clock
+    assert (
+        led_code("ok", True, True, False) == LED_NO_FIX
+    )  # fix but no date for the clock
     assert led_code("no_fix", False, False, True) == LED_NO_FIX
     assert led_code("garbled", False, False, False) == LED_NO_GPS
     assert led_code("no_data", True, True, True) == LED_NO_GPS
@@ -184,7 +198,9 @@ def test_led_code_priority():
 
 @pytest.mark.parametrize("code", [LED_OK, LED_NETWORK, LED_NO_FIX, LED_NO_GPS])
 def test_led_blinks_code_times_per_frame(code):
-    frame = [led_on(code, 6 + i / 100) for i in range(300)]  # one 3 s frame, 10 ms steps
+    frame = [
+        led_on(code, 6 + i / 100) for i in range(300)
+    ]  # one 3 s frame, 10 ms steps
     rising = sum(1 for prev, cur in zip([False] + frame, frame) if cur and not prev)
     assert rising == code
     assert not frame[-1]  # dark gap before the next frame
@@ -192,7 +208,7 @@ def test_led_blinks_code_times_per_frame(code):
 
 def test_led_flicker_is_fast():
     states = [led_on(LED_FLICKER, i / 100) for i in range(100)]
-    assert sum(1 for a, b in zip(states, states[1:]) if a != b) >= 15
+    assert sum(1 for a, b in pairwise(states) if a != b) >= 15
 
 
 # --- CircuitPython compatibility guard ------------------------------------------

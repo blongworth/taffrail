@@ -7,8 +7,10 @@ knots, angles degrees true (0 = north, clockwise), times seconds.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from datetime import datetime, timedelta
-from typing import Any, Iterable
+from itertools import pairwise
+from typing import Any
 
 EARTH_RADIUS_NM = 3440.065
 # Below this speed the ship is treated as stopped: no time to go.
@@ -58,7 +60,10 @@ def predict_next(
         d = distance_nm(lat, lon, station["lat"], station["lon"])
         if d <= arrive_nm or d >= best_d:
             continue
-        if angle_between(bearing_deg(lat, lon, station["lat"], station["lon"]), cog) <= cone_deg:
+        if (
+            angle_between(bearing_deg(lat, lon, station["lat"], station["lon"]), cog)
+            <= cone_deg
+        ):
             best, best_d = station, d
     return best
 
@@ -83,7 +88,7 @@ def next_fix_time(received: list[datetime]) -> datetime | None:
     regular: the next fix is the newest plus the median gap (the median skips a
     one-off outage). None with fewer than two fixes.
     """
-    gaps = sorted((a - b).total_seconds() for a, b in zip(received, received[1:]) if a > b)
+    gaps = sorted((a - b).total_seconds() for a, b in pairwise(received) if a > b)
     if not gaps:
         return None
     return received[0] + timedelta(seconds=gaps[len(gaps) // 2])

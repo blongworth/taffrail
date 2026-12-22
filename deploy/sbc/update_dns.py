@@ -72,7 +72,13 @@ def upsert_a_record(api: Api, hostname: str, ip: str) -> str:
     query = urlencode({"type": "A", "name": hostname})
     records = api("GET", f"/zones/{zone}/dns_records?{query}", None)
     if not records:
-        body = {"type": "A", "name": hostname, "content": ip, "ttl": TTL_SECONDS, "proxied": False}
+        body = {
+            "type": "A",
+            "name": hostname,
+            "content": ip,
+            "ttl": TTL_SECONDS,
+            "proxied": False,
+        }
         api("POST", f"/zones/{zone}/dns_records", body)
         return "created"
     record = records[0]
@@ -95,7 +101,9 @@ def main() -> int:
         try:
             ip = lan_ip(probe)
         except OSError as exc:
-            print(f"can't find the LAN address (route to {probe}): {exc}", file=sys.stderr)
+            print(
+                f"can't find the LAN address (route to {probe}): {exc}", file=sys.stderr
+            )
             return 1
     ipaddress.IPv4Address(ip)  # fail loudly on a typo in DNS_LAN_IP
     try:

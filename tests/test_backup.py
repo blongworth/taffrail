@@ -6,7 +6,9 @@ from datetime import datetime, timedelta, timezone
 
 from conftest import ROOT
 
-spec = importlib.util.spec_from_file_location("backup_db", ROOT / "deploy" / "sbc" / "backup_db.py")
+spec = importlib.util.spec_from_file_location(
+    "backup_db", ROOT / "deploy" / "sbc" / "backup_db.py"
+)
 backup_db = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(backup_db)
 
@@ -30,7 +32,10 @@ def test_backup_includes_wal_rows_and_prunes(tmp_path):
     writer.close()
 
     kept = sorted(p.name for p in out.glob("positions-*.sqlite3"))
-    assert kept == ["positions-20261124T000000Z.sqlite3", "positions-20261125T000000Z.sqlite3"]
+    assert kept == [
+        "positions-20261124T000000Z.sqlite3",
+        "positions-20261125T000000Z.sqlite3",
+    ]
     check = sqlite3.connect(last)
     rows = check.execute("select raw from positions").fetchall()
     check.close()

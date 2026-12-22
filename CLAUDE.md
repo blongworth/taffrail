@@ -26,7 +26,13 @@ docker compose up -d --wait postgres            # local Postgres (compose.yaml)
 TEST_DATABASE_URL=postgresql://taffrail:taffrail@127.0.0.1:5432/taffrail_test uv run pytest   # SQLite + Postgres
 ```
 
-Tests drop all tables in `TEST_DATABASE_URL`; `tests/conftest.py` refuses any URL that isn't localhost with `test` in the database name. There is no linter or type checker configured in this repo; don't invent commands for them.
+```bash
+uv run ruff check --fix . && uv run ruff format .   # lint + format (config in pyproject.toml)
+```
+
+Tests drop all tables in `TEST_DATABASE_URL`; `tests/conftest.py` refuses any URL that isn't localhost with `test` in the database name. There is no type checker configured; don't invent a command for one.
+
+CI (`.github/workflows/ci.yml`) runs on every push: `ruff check`, `ruff format --check`, and pytest against a Postgres service container (so the Postgres variants run too). It does not build the Garmin app or test on the Pi's system Python.
 
 ### Full local end-to-end run
 

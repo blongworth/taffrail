@@ -34,7 +34,11 @@ def parse_line(line):
             # carry forward onto later GGA fixes.
             speed = _float_or_none(fields[7]) if len(fields) > 7 else None
             course = _float_or_none(fields[8]) if len(fields) > 8 else None
-            nav = {"speed_knots": speed, "course_deg": course} if speed is not None or course is not None else None
+            nav = (
+                {"speed_knots": speed, "course_deg": course}
+                if speed is not None or course is not None
+                else None
+            )
             return nav, _parse_rmc(fields, talker, raw)
     except (IndexError, ValueError):
         return None, None
@@ -89,9 +93,7 @@ def _fix_datetime(time_str, date_str):
         return None
     hh, mm, ss = time_str[0:2], time_str[2:4], time_str[4:6]
     dd, mo, yy = date_str[0:2], date_str[2:4], date_str[4:6]
-    return "{:04d}-{:02d}-{:02d}T{:02d}:{:02d}:{:02d}+00:00".format(
-        2000 + int(yy), int(mo), int(dd), int(hh), int(mm), int(ss)
-    )
+    return f"{2000 + int(yy):04d}-{int(mo):02d}-{int(dd):02d}T{int(hh):02d}:{int(mm):02d}:{int(ss):02d}+00:00"
 
 
 def _parse_gga(f, talker, raw):
