@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "fastapi>=0.110",
-    "psycopg[binary]>=3.2",
+    "psycopg[binary]>=3.3.10",
     "pydantic>=1.10",
     "pynmea2>=1.19",
     "pyserial>=3.5",
