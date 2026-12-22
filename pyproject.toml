@@ -44,3 +44,6 @@ ignore = [
     # Pico firmware must keep running (or reboot cleanly) whatever fails.
     "BLE001",
 ]
+
+[tool.uv]
+required-version = ">=0.13"
