@@ -39,7 +39,7 @@ CI (`.github/workflows/ci.yml`) runs on every push: `ruff check`, `ruff format -
 1. Fake NMEA source: `uv run python scripts/simulate_nmea_source.py --port 4000`
 2. `NMEA_SOURCE=tcp NMEA_HOST=127.0.0.1 NMEA_PORT=4000 AVERAGE_SECONDS=10 uv run taffrail --collect` (10 s windows so fixes show up quickly)
 
-For ship-to-shore forwarding, run a second `taffrail` with its own `DATABASE_PATH` and port, and point the collector's `TRACKER_API_URL` at it (README "Test the whole system locally"). Set `NMEA_SOURCE=tcp` explicitly when testing: the local `.env` may select a serial port.
+For ship-to-shore forwarding, run a second `taffrail` with its own `DATABASE_PATH` and port, and point the collector's `TRACKER_API_URL` at it (README "Run without Railway"). Set `NMEA_SOURCE=tcp` explicitly when testing: the local `.env` may select a serial port.
 
 The collector always logs fixes to its local DB; if `TRACKER_API_URL` is set it also forwards them.
 
