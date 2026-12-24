@@ -626,6 +626,9 @@ it as a private beta app:
    choose the `.iq` and tick **Beta App** (visible only to your account, no
    review). Later versions: upload a new `.iq` to the same app, signed with the
    same developer key (back it up; it isn't in git).
+   Store images are in `store/`: `store_icon.png` (500x500, redrawn by
+   `store_icon.py` from the launcher icon) and simulator screenshots of the
+   widget, with and without the watch frame.
 3. Install it from the Connect IQ Store app on the phone (same Garmin account).
 4. In Garmin Connect: the device -> **Activities & Apps** -> **Taffrail ETA** ->
    **Settings**: set **Server URL** (e.g. `https://<TLS_HOSTNAME>:8090` or
