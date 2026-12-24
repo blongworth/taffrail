@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from conftest import ROOT
 
@@ -26,7 +26,7 @@ def test_backup_includes_wal_rows_and_prunes(tmp_path):
     db = tmp_path / "positions.sqlite3"
     writer = _wal_db(db)
     out = tmp_path / "backups"
-    t0 = datetime(2026, 11, 22, tzinfo=timezone.utc)
+    t0 = datetime(2026, 11, 22, tzinfo=UTC)
     for day in range(4):
         last = backup_db.backup(db, out, keep=2, now=t0 + timedelta(days=day))
     writer.close()

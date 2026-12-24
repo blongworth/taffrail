@@ -5,7 +5,7 @@ import os
 import socket
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import requests
@@ -194,7 +194,7 @@ def process_nmea_line(line: str, now: datetime | None = None) -> dict[str, Any] 
     """
     global _averager
 
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     nav, position = parse_line(line, received_at=now)
     if nav:
         LATEST_NAV.update({k: v for k, v in nav.items() if v is not None})
@@ -227,7 +227,7 @@ def close_due_window(now: datetime | None = None) -> dict[str, Any] | None:
     """
     if _averager is None:
         return None
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     averaged = _averager.close_due(now.timestamp())
     if averaged is None:
         return None

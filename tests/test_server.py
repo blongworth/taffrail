@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -116,7 +116,7 @@ def test_health_reports_last_fix(client):
 
 
 def test_api_positions_window_and_format(client):
-    now = datetime.now(timezone.utc).replace(microsecond=0)
+    now = datetime.now(UTC).replace(microsecond=0)
     recent = {
         **FIX,
         "received_at": (now - timedelta(minutes=10)).isoformat(),
@@ -384,7 +384,7 @@ def stations(monkeypatch):
 
 def steaming_south(client, minutes=10, sog=10.0, cog=180.0):
     """Fixes every minute for `minutes`, the newest 30 s ago at 41.0 N, 70.88 W."""
-    now = datetime.now(timezone.utc).replace(microsecond=0)
+    now = datetime.now(UTC).replace(microsecond=0)
     fixes = []
     for i in range(minutes):
         t = (now - timedelta(seconds=30 + 60 * i)).isoformat()
@@ -421,7 +421,7 @@ def test_eta_to_station_from_mean_sog(client, stations):
     assert r["ttg_s"] == pytest.approx(2160, abs=5)
     assert r["fix_epoch"] == int(fix_time.timestamp())
     assert r["eta_epoch"] == r["fix_epoch"] + r["ttg_s"]
-    assert r["eta"] == datetime.fromtimestamp(r["eta_epoch"], timezone.utc).isoformat()
+    assert r["eta"] == datetime.fromtimestamp(r["eta_epoch"], UTC).isoformat()
     assert r["stale"] is False and 25 <= r["fix_age_s"] <= 60
     assert r["vmg_kn"] == pytest.approx(10.0)  # heading straight at it
     assert r["next_fix_epoch"] == r["fix_epoch"] + 60  # fixes a minute apart

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -282,7 +282,7 @@ def _row_dict(row: Any) -> dict:
     for key in ("received_at", "fix_time"):
         value = data.get(key)
         if value is not None and value.tzinfo is None:
-            data[key] = value.replace(tzinfo=timezone.utc)
+            data[key] = value.replace(tzinfo=UTC)
     return data
 
 
@@ -295,9 +295,9 @@ def _parse_dt(value: Any) -> datetime | None:
     if value in (None, ""):
         return None
     if isinstance(value, str):
-        value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        value = datetime.fromisoformat(value)
     elif not isinstance(value, datetime):
         raise TypeError(f"Unsupported datetime value: {value!r}")
     if value.tzinfo is not None:
-        value = value.astimezone(timezone.utc)
+        value = value.astimezone(UTC)
     return value

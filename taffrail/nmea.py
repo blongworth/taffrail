@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import pynmea2
@@ -8,8 +8,8 @@ import pynmea2
 
 def _iso_utc(dt: datetime) -> str:
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc).isoformat()
+        dt = dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC).isoformat()
 
 
 def _fix_datetime(msg: Any) -> str | None:
@@ -17,7 +17,7 @@ def _fix_datetime(msg: Any) -> str | None:
     timestamp = getattr(msg, "timestamp", None)
     datestamp = getattr(msg, "datestamp", None)
     if timestamp and datestamp:
-        return _iso_utc(datetime.combine(datestamp, timestamp, tzinfo=timezone.utc))
+        return _iso_utc(datetime.combine(datestamp, timestamp, tzinfo=UTC))
     return None
 
 
@@ -60,7 +60,7 @@ def _extract_navigation(msg: Any) -> dict | None:
 
 
 def _extract_position(msg: Any, raw: str, received_at: datetime | None) -> dict | None:
-    received_at = received_at or datetime.now(timezone.utc)
+    received_at = received_at or datetime.now(UTC)
 
     lat = getattr(msg, "latitude", None)
     lon = getattr(msg, "longitude", None)

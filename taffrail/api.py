@@ -8,7 +8,7 @@ subscriber) can reuse it without going through HTTP.
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Header, HTTPException, status
@@ -70,11 +70,7 @@ def health() -> dict[str, Any]:
     """
     latest = latest_position()
     last_fix_at = latest["received_at"] if latest else None
-    age = (
-        (datetime.now(timezone.utc) - last_fix_at).total_seconds()
-        if last_fix_at
-        else None
-    )
+    age = (datetime.now(UTC) - last_fix_at).total_seconds() if last_fix_at else None
     return {
         "status": "ok",
         "database": db_label(),

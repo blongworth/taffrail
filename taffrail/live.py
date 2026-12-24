@@ -30,7 +30,7 @@ import threading
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from io import StringIO
 from pathlib import Path
 from typing import Any
@@ -319,7 +319,7 @@ def positions(
     max_points: int = Query(1000, ge=10, le=10000),
 ) -> list[dict]:
     """Positions within the last `window_hours`, thinned to at most `max_points`."""
-    since = datetime.now(timezone.utc) - timedelta(hours=window_hours)
+    since = datetime.now(UTC) - timedelta(hours=window_hours)
     return [
         _compact_position(row)
         for row in track_positions(since=since, max_points=max_points)
@@ -432,7 +432,7 @@ def eta(
     """
     if (lat is None) != (lon is None):
         raise HTTPException(status_code=422, detail="lat and lon go together")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     rows = latest_positions(
         4
     )  # newest for the fix and heading, all four for the cadence
@@ -498,7 +498,7 @@ def eta_stations(speed_kn: float | None = Query(None, gt=0, le=50)) -> dict[str,
 
     Wrapped in {"stations": [...]}: Connect IQ's JSON parsing expects an object at the top.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     stations = _stations()
     rows = latest_positions(2)
     fix = rows[0] if rows else None

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select
@@ -17,8 +17,6 @@ from taffrail.db import (
     track_positions,
     unsent_positions,
 )
-
-UTC = timezone.utc
 
 
 def fix(second: int, *, fix_time: bool = True, raw: str | None = None) -> dict:

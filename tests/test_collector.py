@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import nmea_gen
 import pytest
@@ -16,7 +16,7 @@ ignore_testclient_timeout = pytest.mark.filterwarnings(
     "ignore:You should not use the 'timeout' argument with the TestClient"
 )
 
-T0 = datetime(2026, 11, 15, 12, 35, 19, tzinfo=timezone.utc)
+T0 = datetime(2026, 11, 15, 12, 35, 19, tzinfo=UTC)
 
 
 @pytest.fixture(autouse=True)
@@ -52,7 +52,7 @@ def test_without_averaging_every_valid_fix_is_logged(engine, sample_lines):
 
 def test_averaging_stores_one_row_per_utc_window(engine, monkeypatch):
     monkeypatch.setattr(collector, "AVERAGE_SECONDS", 60)
-    start = datetime(2026, 11, 15, 12, 0, 20, tzinfo=timezone.utc)
+    start = datetime(2026, 11, 15, 12, 0, 20, tzinfo=UTC)
     for s in range(160):  # 12:00:20 .. 12:02:59 at 1 Hz, GGA + RMC each second
         lines = nmea_gen.sentences(s, start=start).decode().splitlines()
         for line in lines:
@@ -72,13 +72,13 @@ def test_averaging_stores_one_row_per_utc_window(engine, monkeypatch):
     assert rows[1]["speed_knots"] == pytest.approx(8.5)
     # received_at is when the window closed (first fix of the next window).
     assert rows[1]["received_at"] == datetime(
-        2026, 11, 15, 12, 2, 0, 100000, tzinfo=timezone.utc
+        2026, 11, 15, 12, 2, 0, 100000, tzinfo=UTC
     )
 
 
 def test_close_due_window_stores_partial_window(engine, monkeypatch):
     monkeypatch.setattr(collector, "AVERAGE_SECONDS", 60)
-    start = datetime(2026, 11, 15, 12, 0, 0, tzinfo=timezone.utc)
+    start = datetime(2026, 11, 15, 12, 0, 0, tzinfo=UTC)
     for s in range(20):  # GPS goes quiet after 12:00:19
         for line in nmea_gen.sentences(s, start=start).decode().splitlines():
             collector.process_nmea_line(line, now=start + timedelta(seconds=s))
@@ -133,7 +133,7 @@ def test_tcp_loop_closes_window_while_fix_is_lost(engine, monkeypatch):
 @ignore_testclient_timeout
 def test_averaged_rows_forward_through_real_api(engine, monkeypatch):
     monkeypatch.setattr(collector, "AVERAGE_SECONDS", 10)
-    start = datetime(2026, 11, 15, 12, 0, 0, tzinfo=timezone.utc)
+    start = datetime(2026, 11, 15, 12, 0, 0, tzinfo=UTC)
     for s in range(35):
         for line in nmea_gen.sentences(s, start=start).decode().splitlines():
             collector.process_nmea_line(line, now=start + timedelta(seconds=s))
@@ -291,7 +291,7 @@ def test_tcp_eof_is_a_disconnect(monkeypatch):
 def test_window_closes_while_source_is_down(engine, monkeypatch):
     """Source vanishes mid-window: the retry loop must still store it."""
     monkeypatch.setattr(collector, "AVERAGE_SECONDS", 60)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     window_start = now - timedelta(seconds=now.timestamp() % 60) - timedelta(seconds=60)
     for line in (
         nmea_gen.sentences(0).decode().splitlines()

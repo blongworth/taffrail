@@ -14,7 +14,7 @@ import runpy
 import sys
 import time as real_time
 import types
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import nmea_gen
@@ -25,7 +25,7 @@ from taffrail import averaging
 CODE_PY = (
     Path(__file__).resolve().parents[1] / "firmware" / "pico_nmea_tracker" / "code.py"
 )
-START = datetime(2026, 11, 15, 12, 0, 0, tzinfo=timezone.utc)
+START = datetime(2026, 11, 15, 12, 0, 0, tzinfo=UTC)
 
 
 class SimEnd(BaseException):
