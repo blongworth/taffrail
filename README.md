@@ -196,7 +196,7 @@ tracker install).
 
 **Hardware/OS.** A Raspberry Pi 4/5 (2 GB+) or any small x86 box, running
 64-bit Raspberry Pi OS Lite, Debian 12+ or Ubuntu Server 24.04+ (system
-`python3` must be 3.10 or newer). Prefer an SSD (USB or NVMe) over an SD card;
+`python3` must be 3.11 or newer). Prefer an SSD (USB or NVMe) over an SD card;
 otherwise use a high-endurance card. Cap the journal in
 `/etc/systemd/journald.conf` (e.g. `SystemMaxUse=200M`).
 

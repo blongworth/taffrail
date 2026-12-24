@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -105,7 +105,7 @@ def test_vmg():
 
 
 def test_next_fix_time():
-    t0 = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
+    t0 = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
     every_10s = [t0 - timedelta(seconds=10 * i) for i in range(4)]
     assert next_fix_time(every_10s) == t0 + timedelta(seconds=10)
     # One outage among the gaps: the median still says 10 s.

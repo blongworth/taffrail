@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import ast
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from taffrail.averaging import Averager, epoch_from_parts, iso_utc_from_epoch
 
-T0 = datetime(2026, 11, 15, 12, 0, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 11, 15, 12, 0, 0, tzinfo=UTC)
 
 
 def fix(lat=41.5, lon=-70.6, sog=None, cog=None, **extra):
@@ -148,7 +148,7 @@ def test_invalid_window():
 
 
 def test_epoch_helpers_match_datetime():
-    d = datetime(1999, 12, 31, 23, 59, 58, tzinfo=timezone.utc)
+    d = datetime(1999, 12, 31, 23, 59, 58, tzinfo=UTC)
     for _ in range(4000):  # ~11 years in 1-day + 1-s steps, across 2000 and leap days
         epoch = int(d.timestamp())
         assert (

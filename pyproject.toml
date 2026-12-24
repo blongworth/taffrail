@@ -3,7 +3,7 @@ name = "taffrail"
 version = "0.1.0"
 description = "Listen to NMEA position data, log fixes, and display a live MapLibre tracker map."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.110",
     "psycopg[binary]>=3.3.10",

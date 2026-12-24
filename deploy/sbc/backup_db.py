@@ -13,7 +13,7 @@ import os
 import shutil
 import sqlite3
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 
@@ -42,7 +42,7 @@ def main() -> int:
         return 1
     backup_dir = Path(os.getenv("BACKUP_DIR", db_path.parent / "backups"))
     keep = int(os.getenv("KEEP", "30"))
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     target = backup(db_path, backup_dir, keep, now)
     print(f"Backed up {db_path} -> {target}")
     usb = os.getenv("BACKUP_USB_DIR")

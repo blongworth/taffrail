@@ -2,7 +2,7 @@
 
 From a blank mini PC (e.g. an Intel N150 box with an NVMe SSD) to a running
 tracker. Uses the current Ubuntu Server LTS (26.04 at the time of writing; any
-LTS with `python3` >= 3.10 works). The tracker side is covered in more detail in
+LTS with `python3` >= 3.11 works, i.e. 24.04 or later). The tracker side is covered in more detail in
 the README "Ship box" section.
 
 ## 1. Make the installer USB

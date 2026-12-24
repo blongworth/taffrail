@@ -16,7 +16,7 @@ import argparse
 import math
 import socket
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 METERS_PER_DEG_LAT = 111_320.0
 METERS_PER_KNOT_SECOND = 1852.0 / 3600.0
@@ -51,7 +51,7 @@ def sentence(body: str) -> str:
 
 
 def fix_sentences(lat: float, lon: float, sog: float, cog: float) -> str:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     lat_s, lat_dir, lon_s, lon_dir = nmea_lat_lon(lat, lon)
     gga = f"GPGGA,{now:%H%M%S}.00,{lat_s},{lat_dir},{lon_s},{lon_dir},1,08,0.9,0.0,M,0.0,M,,"
     rmc = f"GPRMC,{now:%H%M%S}.00,A,{lat_s},{lat_dir},{lon_s},{lon_dir},{sog:.1f},{cog:.1f},{now:%d%m%y},,,A"
