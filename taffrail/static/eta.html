@@ -4,20 +4,20 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Taffrail — Time to go</title>
+<script src="theme.js"></script>
 <script src="eta.js"></script>
 <style>
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
     --md-primary: #0061a4; --md-secondary-container: #d7e3f7; --md-on-secondary-container: #101c2b;
     --md-surface: #fdfcff; --md-on-surface: #1a1c1e; --md-on-surface-variant: #43474e;
     --md-outline: #73777f; --md-outline-variant: #c3c7cf;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --md-primary: #9ecaff; --md-secondary-container: #3c4858; --md-on-secondary-container: #d7e3f7;
-      --md-surface: #1a1c1e; --md-on-surface: #e2e2e6; --md-on-surface-variant: #c3c7cf;
-      --md-outline: #8d9199; --md-outline-variant: #43474e;
-    }
+  :root[data-theme=dark] {
+    color-scheme: dark;
+    --md-primary: #9ecaff; --md-secondary-container: #3c4858; --md-on-secondary-container: #d7e3f7;
+    --md-surface: #1a1c1e; --md-on-surface: #e2e2e6; --md-on-surface-variant: #c3c7cf;
+    --md-outline: #8d9199; --md-outline-variant: #43474e;
   }
   html, body { margin: 0; background: var(--md-surface); color: var(--md-on-surface); font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
   nav { display: flex; gap: 4px; margin: 0 -8px 12px; padding-bottom: 6px; border-bottom: 1px solid var(--md-outline-variant); }
