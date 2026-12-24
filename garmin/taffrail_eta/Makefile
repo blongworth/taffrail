@@ -15,7 +15,7 @@ MONKEYC = "$(SDK)/bin/monkeyc"
 MONKEYDO = "$(SDK)/bin/monkeydo"
 SOURCES = manifest.xml monkey.jungle gen/DebugServer.mc $(shell find source resources -type f)
 
-.PHONY: build release test sim simulator key check-sdk FORCE
+.PHONY: build release package test sim simulator key check-sdk FORCE
 
 check-sdk:
 	@test -n "$(SDK)" -a -x "$(SDK)/bin/monkeyc" || { \
@@ -43,6 +43,14 @@ build: bin/taffrail_eta.prg
 release: $(SOURCES) | check-sdk
 	@mkdir -p bin
 	$(MONKEYC) -d $(DEVICE) -f monkey.jungle -o bin/taffrail_eta_release.prg -y "$(DEV_KEY)" -r -w
+
+# Store package (.iq) for the Connect IQ Store, e.g. as a private beta app, so
+# the Server URL can be set in Garmin Connect. Builds every manifest product.
+package: bin/taffrail_eta.iq
+
+bin/taffrail_eta.iq: $(SOURCES) | check-sdk
+	@mkdir -p bin
+	$(MONKEYC) -e -f monkey.jungle -o $@ -y "$(DEV_KEY)" -r -w
 
 # Start the Connect IQ simulator unless it is already running (matched by its
 # app path: a bare "simulator" pattern matches unrelated processes).
