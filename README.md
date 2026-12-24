@@ -618,11 +618,22 @@ make release    # bin/taffrail_eta_release.prg for the watch
 port. If the watch shows "Needs https://", turn off **Settings → Use Device
 HTTPS Requirements** in the simulator to allow a plain-HTTP local server.
 
-**Install on the watch.**
-1. Copy `bin/taffrail_eta_release.prg` to the watch's `GARMIN/APPS` folder over
-   USB. On macOS, use Garmin Express or OpenMTP to see the watch's files.
-2. In Garmin Connect on the phone, set the app's **Server URL** (e.g.
+**Install on the watch.** The **Server URL** is set in Garmin Connect, which
+only offers settings for apps installed from the Connect IQ Store, so install
+it as a private beta app:
+1. `make package` builds `bin/taffrail_eta.iq`.
+2. At https://apps.garmin.com/en-US/developer/dashboard, **Upload an App**,
+   choose the `.iq` and tick **Beta App** (visible only to your account, no
+   review). Later versions: upload a new `.iq` to the same app, signed with the
+   same developer key (back it up; it isn't in git).
+3. Install it from the Connect IQ Store app on the phone (same Garmin account).
+4. In Garmin Connect: the device -> **Activities & Apps** -> **Taffrail ETA** ->
+   **Settings**: set **Server URL** (e.g. `https://<TLS_HOSTNAME>:8090` or
    `https://your-app.up.railway.app`) and optionally a planned speed.
+
+`make release` builds `bin/taffrail_eta_release.prg` for copying to the
+watch's `GARMIN/APPS` folder over USB (Garmin Express or OpenMTP on macOS),
+but a sideloaded app can't be given a Server URL, so it has no server.
 
 The unit tests in `source/test/` parse `resources/jsonData/eta_sample.json`.
 `tests/test_server.py` checks that the real `/api/eta` output has the same
