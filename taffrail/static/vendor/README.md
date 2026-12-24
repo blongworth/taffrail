@@ -8,7 +8,7 @@ Served at `/vendor/` so the map needs no CDN; with a local `basemap.pmtiles`
 | `maplibre-gl.js`, `.css` | npm `maplibre-gl` | 4.7.1 | BSD-3-Clause |
 | `pmtiles.js` | npm `pmtiles`, `dist/pmtiles.js` | 4.5.0 | BSD-3-Clause (`licenses/pmtiles-LICENSE.txt`) |
 | `protomaps-basemaps.js` | npm `@protomaps/basemaps`, `dist/basemaps.js` | 5.7.2 | BSD-3-Clause (`licenses/protomaps-basemaps-LICENSE.md`) |
-| `sprites/light*` | github `protomaps/basemaps-assets` `sprites/v4/` | main, 2026-11-22 | MIT, derived from [tangrams/icons](https://github.com/tangrams/icons/blob/master/LICENSE.md) |
+| `sprites/light*`, `sprites/dark*` | github `protomaps/basemaps-assets` `sprites/v4/` | main, 2026-11-22 (dark: 2026-12-24) | MIT, derived from [tangrams/icons](https://github.com/tangrams/icons/blob/master/LICENSE.md) |
 | `fonts/<fontstack>/<range>.pbf` | github `protomaps/basemaps-assets` `fonts/` | main, 2026-11-22 | SIL OFL 1.1 (`licenses/noto-sans-OFL.txt`) |
 
 Source-map comments were stripped from the two JS bundles (the maps aren't vendored).

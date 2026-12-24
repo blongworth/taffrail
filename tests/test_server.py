@@ -93,6 +93,8 @@ def test_bad_map_center_falls_back_to_world_view(client, monkeypatch, center, zo
         "/vendor/protomaps-basemaps.js",
         "/vendor/sprites/light.json",
         "/vendor/sprites/light@2x.png",
+        "/vendor/sprites/dark.json",
+        "/vendor/sprites/dark@2x.png",
         # MapLibre requests glyphs by URL-encoded font stack.
         "/vendor/fonts/Noto%20Sans%20Regular/0-255.pbf",
         "/vendor/fonts/Noto%20Sans%20Medium/0-255.pbf",
@@ -535,6 +537,18 @@ def test_eta_page_and_script_served(client):
     assert script.status_code == 200
     assert script.headers["content-type"].startswith("text/javascript")
     assert '<script src="eta.js">' in client.get("/").text
+
+
+def test_every_page_loads_theme_script_first(client):
+    script = client.get("/theme.js")
+    assert script.status_code == 200
+    assert script.headers["content-type"].startswith("text/javascript")
+    for path in ("/", "/eta", "/about"):
+        page = client.get(path).text
+        # In <head>, before any other script, so the page never flashes the wrong theme.
+        assert page.index('<script src="theme.js">') == page.index("<script")
+        assert page.index('<script src="theme.js">') < page.index("</head>")
+        assert "prefers-color-scheme" not in page  # theme.js decides, not the CSS
 
 
 def test_pages_link_to_each_other(client):

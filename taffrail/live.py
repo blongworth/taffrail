@@ -342,6 +342,12 @@ def eta_script() -> FileResponse:
     return FileResponse(LIVE_DIR / "eta.js", media_type="text/javascript")
 
 
+@app.get("/theme.js")
+def theme_script() -> FileResponse:
+    """Light/dark theme (auto, or the viewer's choice), shared by every page."""
+    return FileResponse(LIVE_DIR / "theme.js", media_type="text/javascript")
+
+
 def _stations() -> list[dict[str, Any]]:
     """Station list for ETA lookups; 503 when there is none (STATIONS_URL unset or unreachable)."""
     try:

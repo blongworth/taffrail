@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Taffrail — Live</title>
 <link href="vendor/maplibre-gl.css" rel="stylesheet"/>
+<script src="theme.js"></script>
 <script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
 <script src="vendor/protomaps-basemaps.js"></script>
 <script src="eta.js"></script>
 <style>
-  /* Material 3 colour roles (blue seed), light and dark. */
+  /* Material 3 colour roles (blue seed), light and dark (theme.js sets data-theme). */
   :root {
     --md-primary: #0061a4; --md-on-primary: #fff;
     --md-secondary-container: #d7e3f7; --md-on-secondary-container: #101c2b;
@@ -18,14 +19,17 @@
     --md-outline: #73777f; --md-outline-variant: #c3c7cf;
     --md-elevation-2: 0 1px 2px rgba(0,0,0,0.3), 0 2px 6px 2px rgba(0,0,0,0.15);
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --md-primary: #9ecaff; --md-on-primary: #003258;
-      --md-secondary-container: #3c4858; --md-on-secondary-container: #d7e3f7;
-      --md-surface: #1e2023; --md-on-surface: #e2e2e6; --md-on-surface-variant: #c3c7cf;
-      --md-outline: #8d9199; --md-outline-variant: #43474e;
-    }
+  :root[data-theme=dark] {
+    --md-primary: #9ecaff; --md-on-primary: #003258;
+    --md-secondary-container: #3c4858; --md-on-secondary-container: #d7e3f7;
+    --md-surface: #1e2023; --md-on-surface: #e2e2e6; --md-on-surface-variant: #c3c7cf;
+    --md-outline: #8d9199; --md-outline-variant: #43474e;
   }
+  :root[data-theme=dark] #map { background: #111318; }
+  /* MapLibre's attribution box is white; match the theme. */
+  :root[data-theme=dark] .maplibregl-ctrl.maplibregl-ctrl-attrib { background: var(--md-surface); color: var(--md-on-surface-variant); }
+  :root[data-theme=dark] .maplibregl-ctrl-attrib a { color: var(--md-on-surface-variant); }
+  :root[data-theme=dark] .maplibregl-ctrl-attrib-button { filter: invert(1); }
   html, body { margin: 0; height: 100%; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
   #map { position: absolute; inset: 0; }
   #hud {
@@ -66,9 +70,8 @@
     flex: 1; min-width: 0; padding: 0 22px 0 8px; appearance: none; -webkit-appearance: none;
     background: no-repeat right 3px center / 18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
   }
-  @media (prefers-color-scheme: dark) {
-    #hud select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23c3c7cf' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E"); }
-  }
+  :root[data-theme=dark] #hud select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23c3c7cf' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E"); }
+  #hud #theme { flex: none; width: 76px; }
   #hud select option { color: #1a1c1e; }
   #hud .field { display: flex; align-items: center; width: 64px; flex: none; padding: 0 6px; gap: 2px; }
   #hud .field input { width: 100%; min-width: 0; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; outline: none; }
@@ -143,6 +146,11 @@
       <select id="basemap" aria-label="Basemap">
         <option value="esri" selected>Esri Ocean</option>
         <option value="osm">OpenStreetMap</option>
+      </select>
+      <select id="theme" aria-label="Theme" title="Light or dark (Auto follows the system)">
+        <option value="auto">Auto</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
       </select>
     </div>
     <div class="chips">
@@ -224,12 +232,26 @@ function graticuleFeatures(kind) {
   return out;
 }
 
-function styleFor(base, seamarks) {
+// Overlay colours that read on each theme's basemap.
+const OVERLAY = {
+  light: { grid: "#64748b", gridLabel: "#475569", halo: "#ffffff", dotStroke: "#ffffff", wpLabel: "#78350f" },
+  dark: { grid: "#94a3b8", gridLabel: "#cbd5e1", halo: "#111318", dotStroke: "#111318", wpLabel: "#fcd34d" },
+};
+// Raster basemaps have no dark version: invert brightness (min > max) and
+// rotate the hue back, so water stays blue and land turns dark. MapLibre
+// applies the hue rotation before the brightness mapping.
+const DARK_RASTER = {
+  "raster-hue-rotate": 180, "raster-brightness-min": 0.85, "raster-brightness-max": 0.05,
+  "raster-saturation": -0.2,
+};
+
+function styleFor(base, seamarks, theme) {
   const local = base === "local";
+  const c = OVERLAY[theme];
   return {
     version: 8,
     glyphs: ASSETS + "/fonts/{fontstack}/{range}.pbf",
-    ...(local ? { sprite: ASSETS + "/sprites/light" } : {}),
+    ...(local ? { sprite: ASSETS + "/sprites/" + theme } : {}),
     sources: {
       base: local
         ? { type: "vector", url: LOCAL.url, attribution: LOCAL.attribution }
@@ -247,17 +269,17 @@ function styleFor(base, seamarks) {
     },
     layers: [
       ...(local
-        ? basemaps.layers("base", basemaps.namedFlavor("light"), { lang: "en" })
-        : [{ id: "base", type: "raster", source: "base" }]),
+        ? basemaps.layers("base", basemaps.namedFlavor(theme), { lang: "en" })
+        : [{ id: "base", type: "raster", source: "base", paint: theme === "dark" ? DARK_RASTER : {} }]),
       { id: "seamarks", type: "raster", source: "seamarks", layout: { visibility: seamarks ? "visible" : "none" } },
       {
         id: "graticule", type: "line", source: "graticule",
-        paint: { "line-color": "#64748b", "line-width": 0.75, "line-opacity": 0.5, "line-dasharray": [2, 2] },
+        paint: { "line-color": c.grid, "line-width": 0.75, "line-opacity": 0.5, "line-dasharray": [2, 2] },
       },
       {
         id: "graticule_labels", type: "symbol", source: "graticule_labels",
         layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Regular"], "text-size": 9, "text-anchor": "left" },
-        paint: { "text-color": "#475569", "text-halo-color": "#ffffff", "text-halo-width": 1.5 },
+        paint: { "text-color": c.gridLabel, "text-halo-color": c.halo, "text-halo-width": 1.5 },
       },
       {
         id: "wp_track", type: "line", source: "wp_track",
@@ -272,7 +294,7 @@ function styleFor(base, seamarks) {
         id: "wp_dots", type: "circle", source: "waypoints",
         paint: {
           "circle-radius": 4, "circle-color": "#f59e0b",
-          "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.5, "circle-stroke-opacity": 0.9,
+          "circle-stroke-color": c.dotStroke, "circle-stroke-width": 1.5, "circle-stroke-opacity": 0.9,
         },
       },
       {
@@ -281,7 +303,7 @@ function styleFor(base, seamarks) {
           "text-field": ["get", "station"], "text-font": ["Noto Sans Regular"], "text-size": 10,
           "text-anchor": "left", "text-offset": [1.4, 0.2],
         },
-        paint: { "text-color": "#78350f", "text-halo-color": "#ffffff", "text-halo-width": 2 },
+        paint: { "text-color": c.wpLabel, "text-halo-color": c.halo, "text-halo-width": 2 },
       },
     ],
   };
@@ -306,7 +328,7 @@ if (LOCAL_BASEMAP) {
 
 const map = new maplibregl.Map({
   container: "map",
-  style: styleFor(basemapSelect.value, true),
+  style: styleFor(basemapSelect.value, true, effectiveTheme()),
   center: MAP_VIEW.center,
   zoom: MAP_VIEW.zoom,
   attributionControl: { compact: true },
@@ -661,8 +683,9 @@ map.on("load", async () => {
   };
 });
 
-document.getElementById("basemap").addEventListener("change", (e) => {
-  map.setStyle(styleFor(e.target.value, document.getElementById("seamarks").checked));
+// Rebuild the map style for the current basemap and theme.
+function restyle() {
+  map.setStyle(styleFor(basemapSelect.value, document.getElementById("seamarks").checked, effectiveTheme()));
   // setStyle() rebuilds every source from scratch (empty), discarding whatever
   // was loaded into it. Re-push the data we've retained in JS once the new
   // style is idle (fully loaded and rendered), or waypoints/track/wp_track
@@ -673,7 +696,13 @@ document.getElementById("basemap").addEventListener("change", (e) => {
     setWpTrack();
     applyLayerVisibility();
   });
-});
+}
+basemapSelect.addEventListener("change", restyle);
+const themeSelect = document.getElementById("theme");
+themeSelect.value = themeSetting();
+themeSelect.addEventListener("change", () => setThemeSetting(themeSelect.value));
+document.addEventListener("themechange", restyle);
+window.addEventListener("storage", (e) => { if (e.key === THEME_KEY) themeSelect.value = themeSetting(); });
 document.getElementById("seamarks").addEventListener("change", applyLayerVisibility);
 document.getElementById("track").addEventListener("change", applyLayerVisibility);
 document.getElementById("waypoints").addEventListener("change", applyLayerVisibility);
