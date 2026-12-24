@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 import logging
 import os
 import socket
@@ -25,7 +26,7 @@ DEFAULT_SERIAL_BAUD = 4800
 # Average fixes into UTC-aligned windows of this many seconds (see averaging.py).
 # 0 stores every fix as received, including both halves of a GGA/RMC pair.
 AVERAGE_SECONDS = int(os.getenv("AVERAGE_SECONDS", "10"))
-# TCP read timeout: how often the read loop wakes to close a due averaging
+# TCP/UDP read timeout: how often the read loop wakes to close a due averaging
 # window when no data (or no valid fix) is arriving.
 SOURCE_POLL_SECONDS = 1.0
 BATCH_SIZE = 50
@@ -64,11 +65,27 @@ def source_config(
             )
         port = port or int(os.getenv("NMEA_PORT", str(DEFAULT_PORT)))
         return source, host, port
+    if source == "udp":
+        # host is the multicast group to join; None listens for unicast/broadcast.
+        host = host or os.getenv("NMEA_MULTICAST_GROUP") or None
+        if host and not _is_multicast(host):
+            raise ValueError(
+                f"NMEA_MULTICAST_GROUP must be a multicast address, not {host!r}"
+            )
+        port = port or int(os.getenv("NMEA_PORT", str(DEFAULT_PORT)))
+        return source, host, port
     if source == "serial":
         if not os.getenv("NMEA_SERIAL_PORT"):
             raise ValueError("NMEA_SOURCE=serial requires NMEA_SERIAL_PORT")
         return source, None, None
-    raise ValueError("NMEA_SOURCE must be 'tcp' or 'serial'")
+    raise ValueError("NMEA_SOURCE must be 'tcp', 'udp' or 'serial'")
+
+
+def _is_multicast(host: str) -> bool:
+    try:
+        return ipaddress.IPv4Address(host).is_multicast
+    except ValueError:
+        return False
 
 
 def collect_forever(
@@ -79,13 +96,19 @@ def collect_forever(
     """Read NMEA forever, log fixes locally, and forward them if TRACKER_API_URL is set.
 
     Set NMEA_SOURCE=serial or NMEA_SERIAL_PORT=/dev/... to read from a serial
-    device. Otherwise the collector reads TCP from NMEA_HOST:NMEA_PORT.
+    device, or NMEA_SOURCE=udp to listen for datagrams on NMEA_PORT (joining
+    NMEA_MULTICAST_GROUP if set). Otherwise the collector reads TCP from
+    NMEA_HOST:NMEA_PORT.
     """
     source, host, port = source_config(host, port)
     api_url = os.getenv("TRACKER_API_URL")
     sink = f"local database + {api_url}" if api_url else "local database"
     if source == "tcp":
         LOG.info("Starting TCP NMEA collector for %s:%s -> %s", host, port, sink)
+    elif source == "udp":
+        LOG.info(
+            "Starting UDP NMEA collector for %s -> %s", _udp_name(host, port), sink
+        )
     else:
         LOG.info(
             "Starting serial NMEA collector for %s -> %s",
@@ -102,6 +125,8 @@ def collect_forever(
         try:
             if source == "serial":
                 _collect_serial_once()
+            elif source == "udp":
+                _collect_udp_once(port, host)
             else:
                 _collect_tcp_once(host, port)
         except KeyboardInterrupt:
@@ -162,6 +187,40 @@ def _collect_tcp_once(host: str, port: int) -> None:
             close_due_window()
     # EOF: without this a source that accepts then closes would be re-dialed in a tight loop.
     raise ConnectionError("source closed the connection")
+
+
+def _udp_name(group: str | None, port: int) -> str:
+    return f"multicast {group}:{port}" if group else f"port {port}"
+
+
+def _collect_udp_once(port: int, group: str | None = None) -> None:
+    """Listen for NMEA datagrams on `port` (all interfaces), joining `group` if set.
+
+    A datagram holds one or more whole sentences. There is no connection to
+    lose: the loop runs until an OSError (e.g. the port is taken), which
+    collect_forever retries.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        # Other programs on the box may listen to the same broadcast.
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if hasattr(socket, "SO_REUSEPORT"):
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+        sock.bind(("", port))
+        if group:
+            membership = socket.inet_aton(group) + socket.inet_aton("0.0.0.0")
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, membership)
+        _source_connected(f"UDP NMEA source on {_udp_name(group, port)}")
+        sock.settimeout(SOURCE_POLL_SECONDS)
+        while True:
+            try:
+                datagram = sock.recv(65535)
+            except TimeoutError:  # quiet source: still close a due window
+                close_due_window()
+                continue
+            for line in datagram.split(b"\n"):
+                if line.strip():
+                    process_nmea_line(line.decode("ascii", errors="ignore"))
+            close_due_window()
 
 
 def _collect_serial_once() -> None:
