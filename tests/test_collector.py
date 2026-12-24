@@ -218,6 +218,7 @@ def run_loop(monkeypatch, outcomes, source="tcp"):
     monkeypatch.setenv("NMEA_SERIAL_PORT", "/dev/fake")
     monkeypatch.delenv("TRACKER_API_URL", raising=False)
     monkeypatch.setattr(collector, "_collect_tcp_once", attempt)
+    monkeypatch.setattr(collector, "_collect_udp_once", attempt)
     monkeypatch.setattr(collector, "_collect_serial_once", attempt)
     monkeypatch.setattr(collector.time, "sleep", lambda s: None)
     with pytest.raises(KeyboardInterrupt):
@@ -272,6 +273,10 @@ def test_bad_config_fails_once(monkeypatch):
     monkeypatch.delenv("NMEA_HOST", raising=False)
     with pytest.raises(ValueError, match="NMEA_HOST"):
         collector.collect_forever()
+    monkeypatch.setenv("NMEA_SOURCE", "udp")
+    monkeypatch.setenv("NMEA_MULTICAST_GROUP", "192.168.20.215")
+    with pytest.raises(ValueError, match="multicast"):
+        collector.collect_forever()
 
 
 def test_tcp_eof_is_a_disconnect(monkeypatch):
@@ -300,3 +305,116 @@ def test_window_closes_while_source_is_down(engine, monkeypatch):
     run_loop(monkeypatch, [ConnectionRefusedError("refused")])
     (row,) = stored(engine)
     assert row["raw"].startswith("AVG 60s n=1 ")
+
+
+def test_udp_config(monkeypatch):
+    monkeypatch.setenv("NMEA_SOURCE", "udp")
+    monkeypatch.delenv("NMEA_HOST", raising=False)  # not needed for udp
+    monkeypatch.delenv("NMEA_PORT", raising=False)
+    monkeypatch.delenv("NMEA_MULTICAST_GROUP", raising=False)
+    assert collector.source_config() == ("udp", None, 4000)
+    monkeypatch.setenv("NMEA_PORT", "10110")
+    monkeypatch.setenv("NMEA_MULTICAST_GROUP", "239.192.0.1")
+    assert collector.source_config() == ("udp", "239.192.0.1", 10110)
+
+
+def test_udp_source_runs_through_collect_forever(monkeypatch, caplog):
+    caplog.set_level("INFO", logger="taffrail.collector")
+    calls = []
+
+    def attempt(*args):
+        calls.append(args)
+        raise OSError("address in use")
+
+    monkeypatch.setenv("NMEA_SOURCE", "udp")
+    monkeypatch.setenv("NMEA_PORT", "10110")
+    monkeypatch.delenv("NMEA_MULTICAST_GROUP", raising=False)
+    monkeypatch.delenv("TRACKER_API_URL", raising=False)
+    monkeypatch.setattr(collector, "_collect_udp_once", attempt)
+    sleeps = iter([None, KeyboardInterrupt()])
+
+    def sleep(_):
+        if isinstance(outcome := next(sleeps), BaseException):
+            raise outcome
+
+    monkeypatch.setattr(collector.time, "sleep", sleep)
+    with pytest.raises(KeyboardInterrupt):
+        collector.collect_forever()
+    assert calls == [(10110, None), (10110, None)]  # retried after the OSError
+    assert any(
+        "Starting UDP NMEA collector for port 10110" in r.getMessage()
+        for r in caplog.records
+    )
+    assert "address in use" in warnings_logged(caplog)[0]
+
+
+class _Stop(Exception):
+    pass
+
+
+def _run_udp(monkeypatch, send, group=None, want_lines=0, max_polls=40):
+    """Run the real UDP loop; `send(port)` runs once it listens.
+
+    Returns the lines it processed and how many times it checked for a due
+    window. Stops after `want_lines` lines, or after `max_polls` checks.
+    """
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    lines, polls = [], []
+    monkeypatch.setattr(collector, "SOURCE_POLL_SECONDS", 0.05)
+    monkeypatch.setattr(collector, "process_nmea_line", lines.append)
+
+    def connected(_description):
+        threading.Thread(target=send, args=(port,), daemon=True).start()
+
+    def due():
+        polls.append(1)
+        if (want_lines and len(lines) >= want_lines) or len(polls) >= max_polls:
+            raise _Stop
+
+    monkeypatch.setattr(collector, "_source_connected", connected)
+    monkeypatch.setattr(collector, "close_due_window", due)
+    with pytest.raises(_Stop):
+        collector._collect_udp_once(port, group)
+    return lines, len(polls)
+
+
+def test_udp_reads_every_sentence_in_each_datagram(monkeypatch):
+    import socket
+
+    def send(port):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as out:
+            out.sendto(nmea_gen.sentences(0), ("127.0.0.1", port))  # GGA + RMC
+            out.sendto(
+                nmea_gen.sentences(1).splitlines()[0], ("127.0.0.1", port)
+            )  # no newline
+
+    lines, _ = _run_udp(monkeypatch, send, want_lines=3)
+    assert [line[:6] for line in lines] == ["$GPGGA", "$GPRMC", "$GPGGA"]
+    assert all("\n" not in line for line in lines)
+
+
+def test_udp_quiet_source_still_checks_window(monkeypatch):
+    lines, polls = _run_udp(monkeypatch, send=lambda port: None, max_polls=3)
+    assert lines == [] and polls == 3  # woke on the poll timeout with no data
+
+
+def test_udp_multicast_group(monkeypatch):
+    import socket
+
+    group = "239.255.77.1"
+
+    def send(port):
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as out:
+            out.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
+            out.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 1)
+            out.sendto(nmea_gen.sentences(0), (group, port))
+
+    try:
+        lines, _ = _run_udp(monkeypatch, send, group=group, want_lines=2)
+    except OSError as exc:  # no multicast-capable interface (some sandboxes)
+        pytest.skip(f"multicast unavailable: {exc}")
+    assert [line[:6] for line in lines] == ["$GPGGA", "$GPRMC"]

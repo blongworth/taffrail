@@ -1,7 +1,7 @@
 # Taffrail
 
-Taffrail tracks a research ship. It reads NMEA position sentences from a TCP or
-serial source, logs them, forwards them to a shore server over HTTPS, and shows
+Taffrail tracks a research ship. It reads NMEA position sentences from a TCP, UDP
+or serial source, logs them, forwards them to a shore server over HTTPS, and shows
 them on a live MapLibre map with time to go (ETA) to the next station. It runs
 on a laptop, an always-on ship box (Raspberry Pi or mini PC), or a Pico W, and
 has a Garmin watch app for the ETA.
@@ -10,7 +10,7 @@ has a Garmin watch app for the ETA.
 
 ```text
 Ship network
-  NMEA source (TCP 192.168.20.215:4000, or a serial GPS/AIS receiver)
+  NMEA source (TCP 192.168.20.215:4000, UDP datagrams, or a serial GPS/AIS receiver)
         ↓
   collector: logs every fix to local SQLite first, serves the ship's own map
         ↓ HTTPS POST /positions/batch (sends unsent fixes; catches up after outages)
@@ -130,6 +130,14 @@ NMEA_SOURCE=tcp NMEA_HOST=127.0.0.1 NMEA_PORT=4000 uv run taffrail --collect    
 open http://127.0.0.1:8090
 ```
 
+**One laptop, fake GPS over UDP** (`--udp` sends datagrams to `--host`, which
+can also be a broadcast or multicast address):
+
+```bash
+uv run python scripts/simulate_nmea_source.py --udp --host 127.0.0.1 --port 10110   # terminal 1
+NMEA_SOURCE=udp NMEA_PORT=10110 uv run taffrail --collect                           # terminal 2
+```
+
 **One laptop, USB GPS:**
 
 ```bash
@@ -178,8 +186,11 @@ On a machine that can reach the NMEA source, set the source and the shore
 server, then run `uv run taffrail --collect`:
 
 ```bash
-# TCP source
+# TCP source: connect to the ship's NMEA server
 export NMEA_SOURCE=tcp NMEA_HOST=192.168.20.215 NMEA_PORT=4000
+# or UDP: listen for datagrams (unicast or broadcast) on NMEA_PORT, all interfaces
+export NMEA_SOURCE=udp NMEA_PORT=10110
+export NMEA_MULTICAST_GROUP=239.192.0.1      # only if the ship sends multicast
 # or serial
 export NMEA_SOURCE=serial NMEA_SERIAL_PORT=/dev/ttyUSB0 NMEA_SERIAL_BAUD=4800   # macOS: /dev/tty.usbserial-XXXX; some devices use 38400
 
@@ -189,6 +200,11 @@ uv run taffrail --collect
 ```
 
 The ship's map at http://127.0.0.1:8090 keeps working with no internet.
+
+Ask ship IT which the network uses. Many ships broadcast NMEA over UDP; 10110
+is the standard NMEA-over-IP port, but ships use others. The UDP listener
+shares the port with other programs on the same machine. With several network
+interfaces, multicast is joined on the system's default one.
 
 ## Ship box (Raspberry Pi / NUC)
 
@@ -688,9 +704,10 @@ sets it when Postgres is attached).
 
 ```bash
 # NMEA source
-NMEA_SOURCE=tcp                # tcp or serial
+NMEA_SOURCE=tcp                # tcp, udp or serial
 NMEA_HOST=192.168.20.215       # required for tcp (no default)
-NMEA_PORT=4000
+NMEA_PORT=4000                 # tcp: the server's port; udp: the port to listen on
+NMEA_MULTICAST_GROUP=          # udp only: multicast group to join; unset for unicast/broadcast
 NMEA_SERIAL_PORT=/dev/ttyUSB0
 NMEA_SERIAL_BAUD=4800
 NMEA_SERIAL_TIMEOUT=5

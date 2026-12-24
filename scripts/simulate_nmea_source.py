@@ -6,6 +6,10 @@ ship steaming from near Woods Hole at --speed-kn on --course-deg.
     # TCP, for the desktop collector (NMEA_SOURCE=tcp)
     uv run python scripts/simulate_nmea_source.py --port 4000
 
+    # UDP datagrams to --host (NMEA_SOURCE=udp): unicast, broadcast
+    # (e.g. 192.168.1.255) or a multicast group (NMEA_MULTICAST_GROUP)
+    uv run python scripts/simulate_nmea_source.py --udp --host 127.0.0.1 --port 10110
+
     # Serial, e.g. a USB-serial adapter wired to a Pico's GP1 (3.3 V logic!)
     uv run python scripts/simulate_nmea_source.py --serial /dev/tty.usbserial-XXXX --baud 4800
 """
@@ -60,12 +64,17 @@ def fix_sentences(lat: float, lon: float, sog: float, cog: float) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Fake NMEA GPS (TCP server or serial port)"
+        description="Fake NMEA GPS (TCP server, UDP sender or serial port)"
     )
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=4000)
     parser.add_argument(
         "--serial", help="write to this serial port instead of serving TCP"
+    )
+    parser.add_argument(
+        "--udp",
+        action="store_true",
+        help="send UDP datagrams to --host:--port instead of serving TCP",
     )
     parser.add_argument("--baud", type=int, default=4800)
     parser.add_argument(
@@ -98,6 +107,16 @@ def main() -> None:
             print(f"NMEA simulator writing to {args.serial} at {args.baud} baud")
             for text in ticks():
                 port.write(text.encode("ascii"))
+                print(text.strip())
+        return
+
+    if args.udp:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as out:
+            out.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            out.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
+            print(f"NMEA simulator sending UDP to {args.host}:{args.port}")
+            for text in ticks():
+                out.sendto(text.encode("ascii"), (args.host, args.port))
                 print(text.strip())
         return
 
