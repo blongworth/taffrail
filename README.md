@@ -39,6 +39,11 @@ uv run taffrail               # map + ingest only (a shore/server machine)
 uv run taffrail --host 0.0.0.0 --port 8090   # reachable from other machines
 ```
 
+Listening on anything but loopback (`--host 0.0.0.0`, a LAN address) refuses to
+start unless `TRACKER_INGEST_TOKEN` is set to something other than the
+examples' `change-me`, so nobody else on the network can
+post positions. Any value works for a quick test (`TRACKER_INGEST_TOKEN=test-token`).
+
 `--collect` (or `COLLECT=1`) runs the NMEA collector in a background thread. It
 logs every fix to the local database; if `TRACKER_API_URL` is set it also
 forwards them to another instance's ingest endpoint. `taffrail-collector`
@@ -47,7 +52,7 @@ runs the collector alone, without the map.
 Endpoints: `GET /` (map), `GET /track` (SSE stream, `LIVE_REFRESH_SECONDS`,
 default 10s), `GET /api/positions?window_hours=6` (initial track window),
 `GET /api/waypoints`, `GET /health`, and `POST /positions/batch` (ingest,
-gated by `TRACKER_INGEST_TOKEN` when set).
+gated by `TRACKER_INGEST_TOKEN`; required unless the app only listens on loopback).
 
 `/health` always answers 200 while the app is up and reports the newest fix's
 `last_fix_received_at` and `last_fix_age_seconds`, so an uptime monitor can
@@ -661,7 +666,7 @@ Railway runs one service: `web` in the `Procfile` (map + ingest).
    Railway reference variable works). Without it the app falls back to SQLite
    on Railway's ephemeral filesystem and data won't survive redeploys.
 4. Set `TRACKER_INGEST_TOKEN`, and the same value on the ship-side collector.
-   If unset, anyone who finds the URL can post positions.
+   The service won't start without it (it listens on `0.0.0.0`).
 5. Run the collector on the ship network, not on Railway: `192.168.20.215` is a
    private LAN address Railway cannot reach. Point `TRACKER_API_URL` at the
    web service's public URL.

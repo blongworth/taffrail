@@ -4,6 +4,9 @@
     taffrail --collect                # also read NMEA, log locally, forward (ship)
     taffrail --host 0.0.0.0           # reachable from other machines
 
+Listening beyond loopback (--host 0.0.0.0, a LAN address) requires
+TRACKER_INGEST_TOKEN (other than the example configs' change-me), so nobody else on the network can post positions.
+
 SSL_CERTFILE + SSL_KEYFILE (or --ssl-certfile/--ssl-keyfile) serve HTTPS instead
 of HTTP on the same port (the ship box: deploy/sbc/setup_tls.sh).
 """
@@ -11,6 +14,7 @@ of HTTP on the same port (the ship box: deploy/sbc/setup_tls.sh).
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import logging
 import os
 
@@ -18,6 +22,18 @@ import uvicorn
 from dotenv import load_dotenv
 
 load_dotenv()
+
+# The example configs' value; refused like an unset token.
+PLACEHOLDER_TOKEN = "change-me"
+
+
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:  # a hostname
+        return False
 
 
 def main() -> None:
@@ -44,6 +60,13 @@ def main() -> None:
     args = parser.parse_args()
     if bool(args.ssl_certfile) != bool(args.ssl_keyfile):
         parser.error("set both SSL_CERTFILE and SSL_KEYFILE (or neither)")
+    token = os.getenv("TRACKER_INGEST_TOKEN", "").strip()
+    if not _is_loopback(args.host) and token in ("", PLACEHOLDER_TOKEN):
+        parser.error(
+            f"--host {args.host} is reachable from other machines: set "
+            "TRACKER_INGEST_TOKEN (not the example's change-me) so only your "
+            "collectors can post positions"
+        )
 
     if args.collect:
         os.environ["COLLECT"] = "1"

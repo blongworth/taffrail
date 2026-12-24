@@ -1,1 +1,1 @@
-web: uvicorn taffrail.live:app --host 0.0.0.0 --port $PORT
+web: taffrail --host 0.0.0.0 --port $PORT
