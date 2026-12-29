@@ -13,7 +13,7 @@ dependencies = [
     "python-dotenv>=1.2.5",  # PYTHON_DOTENV_DISABLED (tests)
     "requests>=2.32",
     "sqlalchemy>=2.0",
-    "uvicorn[standard]>=0.30",
+    "uvicorn[standard]>=0.58.0",
 ]
 
 [project.scripts]
