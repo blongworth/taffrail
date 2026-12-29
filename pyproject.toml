@@ -5,12 +5,12 @@ description = "Listen to NMEA position data, log fixes, and display a live MapLi
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "fastapi>=0.110",
+    "fastapi>=0.168.5",
     "psycopg[binary]>=3.3.10",
     "pydantic>=1.10",
     "pynmea2>=1.19",
     "pyserial>=3.5",
-    "python-dotenv>=1.2.4",  # PYTHON_DOTENV_DISABLED (tests)
+    "python-dotenv>=1.2.5",  # PYTHON_DOTENV_DISABLED (tests)
     "requests>=2.32",
     "sqlalchemy>=2.0",
     "uvicorn[standard]>=0.30",
@@ -27,7 +27,7 @@ build-backend = "hatchling.build"
 [dependency-groups]
 dev = [
     "circup>=3.2.0",
-    "httpx2>=2.14.0",
+    "httpx2>=2.18.2",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
