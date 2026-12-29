@@ -27,7 +27,7 @@ build-backend = "hatchling.build"
 [dependency-groups]
 dev = [
     "circup>=3.2.0",
-    "httpx2>=2.14.0",
+    "httpx2>=2.18.2",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
