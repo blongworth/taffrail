@@ -16,7 +16,7 @@ set -euo pipefail
 
 APP_DIR=/opt/taffrail
 ENV_FILE=/etc/taffrail.env
-TLS_DIR=/var/lib/taffrail/tls
+TLS_DIR=/etc/taffrail/tls
 HOOK_LINK=/etc/letsencrypt/renewal-hooks/deploy/taffrail.sh
 
 if [[ $EUID -ne 0 ]]; then
