@@ -8,13 +8,18 @@ subscriber) can reuse it without going through HTTP.
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Header, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 
 from .db import db_label, insert_positions, latest_position
+
+# Far above any sender's batch (50 fixes is about 20 kB); nginx's default limit too.
+MAX_BODY_BYTES = 1_000_000
 
 
 class PositionIn(BaseModel):
@@ -58,7 +63,37 @@ def _check_token(authorization: str | None) -> None:
         )
 
 
+class TokenFirstRoute(APIRoute):
+    """Checks the ingest token before the body is read, and limits its size.
+
+    FastAPI reads and parses the body before it runs dependencies or the
+    endpoint, so a check there would let anyone make the server parse anything.
+    """
+
+    def get_route_handler(self) -> Callable:
+        handler = super().get_route_handler()
+
+        async def guarded(request: Request) -> Any:
+            _check_token(request.headers.get("authorization"))
+            size = 0
+
+            async def receive() -> Any:
+                nonlocal size
+                message = await request.receive()
+                size += len(message.get("body", b""))
+                if size > MAX_BODY_BYTES:
+                    raise HTTPException(
+                        status_code=413, detail=f"Body over {MAX_BODY_BYTES} bytes"
+                    )
+                return message
+
+            return await handler(Request(request.scope, receive))
+
+        return guarded
+
+
 router = APIRouter()
+_ingest = APIRouter(route_class=TokenFirstRoute)
 
 
 @router.get("/health")
@@ -79,11 +114,10 @@ def health() -> dict[str, Any]:
     }
 
 
-@router.post("/positions/batch", status_code=status.HTTP_201_CREATED)
-def create_positions(
-    body: PositionsIn,
-    authorization: str | None = Header(default=None),
-) -> dict[str, Any]:
-    _check_token(authorization)
+@_ingest.post("/positions/batch", status_code=status.HTTP_201_CREATED)
+def create_positions(body: PositionsIn) -> dict[str, Any]:
     count = ingest_batch(body.model_dump())
     return {"status": "created", "count": count}
+
+
+router.include_router(_ingest)
