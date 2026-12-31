@@ -29,7 +29,12 @@
   :root[data-theme=dark] .maplibregl-ctrl.maplibregl-ctrl-attrib { background: var(--md-surface); color: var(--md-on-surface-variant); }
   :root[data-theme=dark] .maplibregl-ctrl-attrib a { color: var(--md-on-surface-variant); }
   :root[data-theme=dark] .maplibregl-ctrl-attrib-button { filter: invert(1); }
-  :root[data-theme=dark] .maplibregl-ctrl-scale { background: var(--md-surface); color: var(--md-on-surface); border-color: var(--md-on-surface-variant); }
+  /* Scale bar: just a line with the distance above it, haloed to read on any basemap. */
+  .maplibregl-ctrl.maplibregl-ctrl-scale {
+    background: none; border-width: 0 0 2px; padding: 0; text-align: center; font-size: 11px;
+    color: #334155; border-color: currentColor; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff;
+  }
+  :root[data-theme=dark] .maplibregl-ctrl.maplibregl-ctrl-scale { color: #cbd5e1; text-shadow: 0 0 2px #111318, 0 0 2px #111318, 0 0 3px #111318; }
   html, body { margin: 0; height: 100%; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
   #map { position: absolute; inset: 0; }
   #hud {
