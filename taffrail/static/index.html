@@ -29,6 +29,7 @@
   :root[data-theme=dark] .maplibregl-ctrl.maplibregl-ctrl-attrib { background: var(--md-surface); color: var(--md-on-surface-variant); }
   :root[data-theme=dark] .maplibregl-ctrl-attrib a { color: var(--md-on-surface-variant); }
   :root[data-theme=dark] .maplibregl-ctrl-attrib-button { filter: invert(1); }
+  :root[data-theme=dark] .maplibregl-ctrl-scale { background: var(--md-surface); color: var(--md-on-surface); border-color: var(--md-on-surface-variant); }
   html, body { margin: 0; height: 100%; font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; }
   #map { position: absolute; inset: 0; }
   #hud {
@@ -298,8 +299,13 @@ function styleFor(base, seamarks, theme) {
         layout: { "line-cap": "round", "line-join": "round" },
       },
       {
-        id: "track", type: "line", source: "track",
+        id: "track", type: "line", source: "track", filter: ["!", ["get", "gap"]],
         paint: { "line-color": "#ff4b4b", "line-width": 3, "line-opacity": 0.85 },
+      },
+      {
+        // No fixes here: where the ship went between the two ends is unknown.
+        id: "track_gap", type: "line", source: "track", filter: ["get", "gap"],
+        paint: { "line-color": "#ff4b4b", "line-width": 2, "line-opacity": 0.7, "line-dasharray": [2, 3] },
       },
       {
         id: "wp_dots", type: "circle", source: "waypoints",
@@ -320,15 +326,16 @@ function styleFor(base, seamarks, theme) {
   };
 }
 
-let track = [];
-let lastTrackKey = null;  // fix last appended to `track` (see applyPosition)
+let track = [];             // {at: [lon, lat], gap: no fixes since the point before}
+let lastTrackKey = null;    // fix last appended to `track` (see applyPosition)
+let lastTrackMs = null;     // and its time
 let ship = null;
 let waypoints = [];
 let etaTarget = loadTarget();   // this browser's target (eta.js)
 let etaResult = null;           // last /api/eta response
 let targetPos = null;           // {lat, lon} of the resolved target, for the line and heading
 let lastPos = null;
-let replaying = false;      // true while the initial position batch loads
+let replaying = false;      // true while the initial track is applied
 let followTarget = null;    // last point the camera centered on
 let hoverBound = false;
 
@@ -360,6 +367,8 @@ window.addEventListener("pagehide", () => {
     }));
   } catch (e) { /* ignore */ }
 });
+
+map.addControl(new maplibregl.ScaleControl({ unit: "nautical", maxWidth: 120 }), "bottom-left");
 
 const shipEl = document.createElement("div");shipEl.className = "ship-marker";
 // Outline body with a triangular nose on the top (direction of travel) and a
@@ -409,11 +418,43 @@ function waypointsGeoJSON() {
   };
 }
 
+// Solid lines through consecutive fixes, and a gap line across each gap.
 function trackGeoJSON() {
-  return {
-    type: "Feature", properties: {},
-    geometry: { type: track.length > 1 ? "LineString" : "Point", coordinates: track.length > 1 ? track : track.slice(0, 1) },
+  const features = [];
+  const line = (coordinates, gap) => {
+    if (coordinates.length > 1) features.push({ type: "Feature", properties: { gap }, geometry: { type: "LineString", coordinates } });
   };
+  let run = [];
+  track.forEach((p, i) => {
+    if (i > 0 && p.gap) {
+      line(run, false);
+      line([track[i - 1].at, p.at], true);
+      run = [];
+    }
+    run.push(p.at);
+  });
+  line(run, false);
+  return { type: "FeatureCollection", features };
+}
+
+// Load the recent track from the server; returns its fixes, oldest first.
+async function loadTrack() {
+  const res = await fetch("api/positions?window_hours=168");
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  const pts = await res.json();
+  if (pts.length) {
+    track = pts.map((p) => ({ at: [p.lon, p.lat], gap: p.gap }));
+    noteTrackEnd(pts[pts.length - 1]);
+    map.getSource("track").setData(trackGeoJSON());
+  }
+  return pts;
+}
+
+function trackKey(p) { return p.t + "|" + p.lon + "|" + p.lat; }
+
+function noteTrackEnd(p) {
+  lastTrackKey = trackKey(p);
+  lastTrackMs = p.t ? Date.parse(p.t) : null;
 }
 
 function setWpTrack() {
@@ -576,12 +617,15 @@ function applyPosition(p) {
   // The SSE stream re-sends the latest stored fix every refresh, and its first
   // message repeats the last point of the initial window: only extend the
   // track with a fix that isn't already its last point.
-  const fixKey = p.t + "|" + p.lon + "|" + p.lat;
-  if (fixKey !== lastTrackKey) {
-    lastTrackKey = fixKey;
-    track.push([p.lon, p.lat]);
+  if (trackKey(p) !== lastTrackKey) {
+    const gap = lastTrackMs !== null && p.t && Date.parse(p.t) - lastTrackMs > staleAfterS * 1000;
+    noteTrackEnd(p);
+    track.push({ at: [p.lon, p.lat], gap: Boolean(gap) });
     if (track.length > TRACK_LIMIT) track = track.slice(-TRACK_LIMIT);
     map.getSource("track").setData(trackGeoJSON());
+    // Maybe only this page missed the fixes (phone asleep, link down): the
+    // server knows. If it can't be reached, the gap stays.
+    if (gap) loadTrack().catch((e) => console.warn("track reload failed", e));
   }
   setWpTrack();
 }
@@ -649,6 +693,7 @@ function applyLayerVisibility() {
   const set = (id, on) => { try { map.setLayoutProperty(id, "visibility", on ? "visible" : "none"); } catch (e) {} };
   set("seamarks", document.getElementById("seamarks").checked);
   set("track", document.getElementById("track").checked);
+  set("track_gap", document.getElementById("track").checked);
   set("wp_dots", document.getElementById("waypoints").checked);
   set("wp_labels", document.getElementById("waypoints").checked);
 }
@@ -665,30 +710,22 @@ map.on("load", async () => {
   bindTargetPicking();
 
   try {
-    const res = await fetch("api/positions?window_hours=168");
-    if (res.ok) {
-      const pts = await res.json();
-      // No camera commands during the batch: fitBounds frames the whole track
-      // exactly once when it is done (stacking easeTo per point made the map
-      // fly wildly and slide under the markers).
+    const pts = await loadTrack();
+    if (pts.length) {
+      const last = pts[pts.length - 1];
+      // No camera move from this one: fitBounds frames the whole track.
       replaying = true;
-      for (const p of pts) applyPosition(p);
+      applyPosition(last);
       replaying = false;
-      if (pts.length) setWpTrack();
-      if (track.length) {
-        map.getSource("track").setData(trackGeoJSON());
-        // Manual bounds: the vendored maplibre build's LngLatBounds export is
-        // broken, so compute the box ourselves and pad in pixels.
-        const lons = track.map((c) => c[0]);
-        const lats = track.map((c) => c[1]);
-        if (!savedView) {
-          map.fitBounds(
-            [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-            { maxZoom: 12, padding: 40 },
-          );
-        }
-        followTarget = [pts[pts.length - 1].lon, pts[pts.length - 1].lat];
+      if (!savedView) {
+        const lons = pts.map((p) => p.lon);
+        const lats = pts.map((p) => p.lat);
+        map.fitBounds(
+          [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+          { maxZoom: 12, padding: 40 },
+        );
       }
+      followTarget = [last.lon, last.lat];
     }
   } catch (e) { console.warn("initial window failed", e); }
 

@@ -115,6 +115,28 @@ def test_track_positions_thinned_keeps_bounds(engine, n, max_points):
     assert times == sorted(times)
 
 
+@pytest.mark.parametrize("max_points", [1000, 50])
+def test_track_positions_marks_gaps(engine, max_points):
+    """A gap is marked on the first kept row after it, thinned or not."""
+    rows = many(1000)
+    del rows[401:600]  # 200 s without fixes, 400 -> 600
+    del rows[100:200]  # 101 s: under the limit
+    insert_positions(rows)
+    kept = track_positions(max_points=max_points, gap_seconds=180)
+    marked = [i for i, r in enumerate(kept) if r["gap"]]
+    assert len(marked) == 1
+    before, after = (int(kept[i]["raw"][2:]) for i in (marked[0] - 1, marked[0]))
+    assert before <= 400 and after >= 600
+
+
+def test_track_positions_gaps_use_fix_time(engine):
+    """Fixes delivered late (received together) still show the gap between them."""
+    first, second = fix(1), fix(2)
+    second["fix_time"] = "2026-11-15T18:00:00+00:00"
+    insert_positions([first, second])
+    assert [r["gap"] for r in track_positions()] == [False, True]
+
+
 def test_track_positions_since(engine):
     insert_positions(many(10))
     rows = track_positions(since="2026-11-15T12:00:07+00:00")
