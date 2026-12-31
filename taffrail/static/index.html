@@ -353,6 +353,9 @@ const map = new maplibregl.Map({
   pitch: savedView ? savedView.pitch : 0,
   attributionControl: { compact: true },
 });
+// Start with the attribution closed to its button: MapLibre opens it when it
+// first adds this class, so add it before the sources (and their text) load.
+map.getContainer().querySelector(".maplibregl-ctrl-attrib").classList.add("maplibregl-compact");
 
 if (savedView) document.getElementById("follow").checked = savedView.follow !== false;
 // Not before the track is framed: leaving early shouldn't save the opening view.
