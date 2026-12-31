@@ -236,10 +236,17 @@ sudo systemctl restart taffrail
 
 `install.sh` creates a `taffrail` system user (in `dialout` for serial GPS),
 puts the code and venv in `/opt/taffrail` (built with the system `python3`; uv
-lives in the `taffrail` user's home), keeps data in `/var/lib/taffrail`, and
+is in `/opt/uv`), keeps data in `/var/lib/taffrail`, and
 installs `taffrail.service` and a daily backup timer. It never overwrites an
 existing `/etc/taffrail.env`. Set a real `TRACKER_INGEST_TOKEN` there: the
 service listens on the LAN and won't start with `change-me`.
+
+The service runs as `taffrail`, which can write only `/var/lib/taffrail`. Root
+owns the code, uv and certificate copies, because root runs scripts from there:
+don't `chown` them to `taffrail`. A box installed before this was so must be
+updated once from a fresh clone (the commands above), not with
+`/opt/taffrail/deploy/sbc/install.sh`. That run replaces `/opt/taffrail`, keeps the
+old copy as `/opt/taffrail.old-<time>`, and moves the certificate copies.
 
 For a USB-serial GPS, give it a stable name with
 `deploy/sbc/99-taffrail-gps.rules` (instructions inside) and set
@@ -317,7 +324,7 @@ sudo /opt/taffrail/deploy/sbc/setup_tls.sh
 curl https://box1.tracker.example.org:8090/health
 ```
 
-`setup_tls.sh` copies the certificate to `/var/lib/taffrail/tls/`, where the
+`setup_tls.sh` copies the certificate to `/etc/taffrail/tls/`, where the
 `taffrail` user can read it (certbot's copy is root-only), links
 `tls_deploy_hook.sh` into `/etc/letsencrypt/renewal-hooks/deploy/`, and adds
 `SSL_CERTFILE`/`SSL_KEYFILE` to the env file. The map is then HTTPS only on
@@ -328,7 +335,7 @@ new one, restarts the tracker and reloads nginx ("One address for the ship").
 A certificate copied in by hand instead needs `setup_tls.sh` re-run. Renewal
 needs internet, so check the expiry before sailing (`sudo certbot
 certificates`, or `openssl x509 -enddate -noout -in
-/var/lib/taffrail/tls/fullchain.pem`); if the cruise is longer than the days
+/etc/taffrail/tls/fullchain.pem`); if the cruise is longer than the days
 left, renew in port.
 
 **DNS: the name must point at the box on each ship.**

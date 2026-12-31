@@ -285,6 +285,25 @@ def test_token_required_when_set(client, monkeypatch):
     assert ok.status_code == 201
 
 
+def test_token_checked_before_body_is_parsed(client, monkeypatch):
+    monkeypatch.setenv("TRACKER_INGEST_TOKEN", "secret")
+    # 422 or 413 here would mean the server read the body of an unknown sender.
+    for body in (b"not json", b"x" * (api.MAX_BODY_BYTES + 1)):
+        assert client.post("/positions/batch", content=body).status_code == 401
+
+
+def test_oversized_batch_rejected(client):
+    batch = {"positions": [{**FIX, "raw": "x" * api.MAX_BODY_BYTES}]}
+    assert client.post("/positions/batch", json=batch).status_code == 413
+
+    def chunks():  # no Content-Length
+        for _ in range(3):
+            yield b"x" * (api.MAX_BODY_BYTES // 2)
+
+    assert client.post("/positions/batch", content=chunks()).status_code == 413
+    assert client.get("/health").json()["last_fix_received_at"] is None
+
+
 def test_single_position_endpoint_removed(client):
     assert client.post("/positions", json=FIX).status_code in (404, 405)
 
