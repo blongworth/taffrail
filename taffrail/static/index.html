@@ -6,7 +6,6 @@
 <title>Taffrail — Live</title>
 <link href="vendor/maplibre-gl.css" rel="stylesheet"/>
 <script src="theme.js"></script>
-<script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
 <script src="vendor/protomaps-basemaps.js"></script>
 <script src="eta.js"></script>
@@ -166,8 +165,8 @@
     <div class="dim" id="wp-hover"></div>
   </section>
 </div>
-<script>
-"use strict";
+<script type="module">
+import * as maplibregl from "./vendor/maplibre-gl.mjs";
 
 // All of these servers serve standard 256px tiles; MapLibre's raster source
 // defaults to a 512px tileSize when none is given, which stretches every
@@ -207,6 +206,18 @@ const MAP_VIEW = (() => {
   const d = document.documentElement.dataset;
   const [lon, lat] = (d.mapCenter || "0,20").split(",").map(Number);
   return { center: [lon, lat], zoom: Number(d.mapZoom || 2) };
+})();
+
+// The view (and Follow, which would otherwise move it) this tab last had, so
+// visiting another page and coming back doesn't reset the map. Storage can be
+// missing or throw: then the map opens as usual.
+const VIEW_KEY = "taffrail.view";
+const savedView = (() => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(VIEW_KEY));
+    if (v && [...v.center, v.zoom, v.bearing, v.pitch].every(Number.isFinite)) return v;
+  } catch (e) { /* ignore */ }
+  return null;
 })();
 
 // 1-degree reference grid, 3 degrees each way around the map's opening
@@ -329,9 +340,25 @@ if (LOCAL_BASEMAP) {
 const map = new maplibregl.Map({
   container: "map",
   style: styleFor(basemapSelect.value, true, effectiveTheme()),
-  center: MAP_VIEW.center,
-  zoom: MAP_VIEW.zoom,
+  center: (savedView || MAP_VIEW).center,
+  zoom: (savedView || MAP_VIEW).zoom,
+  bearing: savedView ? savedView.bearing : 0,
+  pitch: savedView ? savedView.pitch : 0,
   attributionControl: { compact: true },
+});
+
+if (savedView) document.getElementById("follow").checked = savedView.follow !== false;
+// Not before the track is framed: leaving early shouldn't save the opening view.
+let viewReady = savedView !== null;
+window.addEventListener("pagehide", () => {
+  if (!viewReady) return;
+  try {
+    sessionStorage.setItem(VIEW_KEY, JSON.stringify({
+      center: map.getCenter().toArray(), zoom: map.getZoom(),
+      bearing: map.getBearing(), pitch: map.getPitch(),
+      follow: document.getElementById("follow").checked,
+    }));
+  } catch (e) { /* ignore */ }
 });
 
 const shipEl = document.createElement("div");shipEl.className = "ship-marker";
@@ -484,15 +511,10 @@ function bindTargetPicking() {
   });
   map.on("mouseenter", "wp_dots", () => { map.getCanvas().style.cursor = "pointer"; });
   map.on("mouseleave", "wp_dots", () => { map.getCanvas().style.cursor = ""; });
-  // Right-click, or long-press on touch screens: target that point.
+  // Right-click, or long-press on touch screens (MapLibre fires contextmenu for
+  // both): target that point.
   const pointAt = (lngLat) => setTarget({ mode: "point", lat: lngLat.lat, lon: lngLat.lng, name: "Point" });
   map.on("contextmenu", (e) => pointAt(e.lngLat));
-  let pressTimer = null;
-  map.on("touchstart", (e) => {
-    clearTimeout(pressTimer);
-    if (e.originalEvent.touches.length === 1) pressTimer = setTimeout(() => pointAt(e.lngLat), 700);
-  });
-  for (const ev of ["touchend", "touchmove", "touchcancel"]) map.on(ev, () => clearTimeout(pressTimer));
 }
 
 // Freshness: the SSE stream re-sends the latest stored fix every few seconds,
@@ -659,14 +681,18 @@ map.on("load", async () => {
         // broken, so compute the box ourselves and pad in pixels.
         const lons = track.map((c) => c[0]);
         const lats = track.map((c) => c[1]);
-        map.fitBounds(
-          [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-          { maxZoom: 12, padding: 40 },
-        );
+        if (!savedView) {
+          map.fitBounds(
+            [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+            { maxZoom: 12, padding: 40 },
+          );
+        }
         followTarget = [pts[pts.length - 1].lon, pts[pts.length - 1].lat];
       }
     }
   } catch (e) { console.warn("initial window failed", e); }
+
+  viewReady = true;
 
   bindHover();
   applyLayerVisibility();
