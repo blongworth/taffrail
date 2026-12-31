@@ -113,8 +113,8 @@ row per window:
 `taffrail/averaging.py`; the Pico runs the same file.
 
 The map marks the feed stale when the newest fix is older than
-`STALE_AFTER_SECONDS` (default 180, three Pico windows). Raise it for longer
-windows.
+`STALE_AFTER_SECONDS` (default 180, three Pico windows), and draws the track
+dashed across any longer gap between fixes. Raise it for longer windows.
 
 ## Run without Railway
 

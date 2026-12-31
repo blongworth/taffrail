@@ -17,8 +17,10 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    case,
     create_engine,
     event,
+    extract,
     func,
     select,
     text,
@@ -154,12 +156,15 @@ def track_positions(
     since: datetime | str | None = None,
     max_points: int = 1000,
     engine: Engine | None = None,
+    gap_seconds: float = 180,
 ) -> list[dict]:
     """Positions with received_at >= since, oldest first, thinned to <= max_points.
 
     Thinning happens in SQL (every Nth row), so a long window never loads into
     memory. The newest row is always kept so the track ends at the ship. Each
-    dict has `display_time` like latest_positions().
+    dict has `display_time` like latest_positions(), and `gap`: True if fixes
+    are missing for more than gap_seconds somewhere since the previous dict.
+    Gaps are found before thinning, which spreads the rows out in time.
     """
     engine = engine or get_engine()
     window = select(positions)
@@ -178,18 +183,29 @@ def track_positions(
             .over(order_by=(window.c.received_at, window.c.id))
             .label("rn")
         )
-        numbered = select(window, rn).subquery()
+        t = extract("epoch", func.coalesce(window.c.fix_time, window.c.received_at))
+        since_last = t - func.lag(t).over(order_by=(window.c.received_at, window.c.id))
+        numbered = select(window, rn, since_last.label("since_last")).subquery()
+        # Gaps so far: goes up between two kept rows if there was one.
+        gaps = func.sum(case((numbered.c.since_last > gap_seconds, 1), else_=0)).over(
+            order_by=numbered.c.rn
+        )
+        numbered = select(numbered, gaps.label("gaps")).subquery()
         stmt = (
-            select(*[numbered.c[c.name] for c in positions.columns])
+            select(*[numbered.c[c.name] for c in positions.columns], numbered.c.gaps)
             .where(((numbered.c.rn - 1) % step == 0) | (numbered.c.rn == total))
             .order_by(numbered.c.rn)
         )
         rows = conn.execute(stmt).mappings().all()
 
     result = []
+    gaps_before = 0
     for row in rows:
         data = _row_dict(row)
         data["display_time"] = data["fix_time"] or data["received_at"]
+        gaps_so_far = data.pop("gaps")
+        data["gap"] = gaps_so_far > gaps_before
+        gaps_before = gaps_so_far
         result.append(data)
     return result
 

@@ -143,9 +143,11 @@ def test_api_positions_window_and_format(client):
             "lon": -70.673,
             "sog": None,
             "cog": None,
+            "gap": False,
         }
     ]
-    assert len(client.get("/api/positions?window_hours=6").json()) == 2
+    both = client.get("/api/positions?window_hours=6").json()
+    assert [p["gap"] for p in both] == [False, True]
 
 
 def test_waypoints_empty_when_remote_unreachable(client, monkeypatch):

@@ -318,11 +318,16 @@ def positions(
     window_hours: float = Query(6.0, ge=0.01, le=720.0),
     max_points: int = Query(1000, ge=10, le=10000),
 ) -> list[dict]:
-    """Positions within the last `window_hours`, thinned to at most `max_points`."""
+    """Positions within the last `window_hours`, thinned to at most `max_points`.
+
+    `gap`: no fixes for over STALE_AFTER_SECONDS somewhere since the previous one.
+    """
     since = datetime.now(UTC) - timedelta(hours=window_hours)
     return [
-        _compact_position(row)
-        for row in track_positions(since=since, max_points=max_points)
+        {**_compact_position(row), "gap": row["gap"]}
+        for row in track_positions(
+            since=since, max_points=max_points, gap_seconds=STALE_AFTER_SECONDS
+        )
     ]
 
 
