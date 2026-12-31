@@ -208,6 +208,18 @@ const MAP_VIEW = (() => {
   return { center: [lon, lat], zoom: Number(d.mapZoom || 2) };
 })();
 
+// The view (and Follow, which would otherwise move it) this tab last had, so
+// visiting another page and coming back doesn't reset the map. Storage can be
+// missing or throw: then the map opens as usual.
+const VIEW_KEY = "taffrail.view";
+const savedView = (() => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(VIEW_KEY));
+    if (v && [...v.center, v.zoom, v.bearing, v.pitch].every(Number.isFinite)) return v;
+  } catch (e) { /* ignore */ }
+  return null;
+})();
+
 // 1-degree reference grid, 3 degrees each way around the map's opening
 // center. Drawn in the same vector pipeline as everything else, so any dot can
 // be read against a known grid.
@@ -328,9 +340,25 @@ if (LOCAL_BASEMAP) {
 const map = new maplibregl.Map({
   container: "map",
   style: styleFor(basemapSelect.value, true, effectiveTheme()),
-  center: MAP_VIEW.center,
-  zoom: MAP_VIEW.zoom,
+  center: (savedView || MAP_VIEW).center,
+  zoom: (savedView || MAP_VIEW).zoom,
+  bearing: savedView ? savedView.bearing : 0,
+  pitch: savedView ? savedView.pitch : 0,
   attributionControl: { compact: true },
+});
+
+if (savedView) document.getElementById("follow").checked = savedView.follow !== false;
+// Not before the track is framed: leaving early shouldn't save the opening view.
+let viewReady = savedView !== null;
+window.addEventListener("pagehide", () => {
+  if (!viewReady) return;
+  try {
+    sessionStorage.setItem(VIEW_KEY, JSON.stringify({
+      center: map.getCenter().toArray(), zoom: map.getZoom(),
+      bearing: map.getBearing(), pitch: map.getPitch(),
+      follow: document.getElementById("follow").checked,
+    }));
+  } catch (e) { /* ignore */ }
 });
 
 const shipEl = document.createElement("div");shipEl.className = "ship-marker";
@@ -653,14 +681,18 @@ map.on("load", async () => {
         // broken, so compute the box ourselves and pad in pixels.
         const lons = track.map((c) => c[0]);
         const lats = track.map((c) => c[1]);
-        map.fitBounds(
-          [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-          { maxZoom: 12, padding: 40 },
-        );
+        if (!savedView) {
+          map.fitBounds(
+            [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+            { maxZoom: 12, padding: 40 },
+          );
+        }
         followTarget = [pts[pts.length - 1].lon, pts[pts.length - 1].lat];
       }
     }
   } catch (e) { console.warn("initial window failed", e); }
+
+  viewReady = true;
 
   bindHover();
   applyLayerVisibility();
