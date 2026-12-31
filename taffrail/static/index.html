@@ -6,7 +6,6 @@
 <title>Taffrail — Live</title>
 <link href="vendor/maplibre-gl.css" rel="stylesheet"/>
 <script src="theme.js"></script>
-<script src="vendor/maplibre-gl.js"></script>
 <script src="vendor/pmtiles.js"></script>
 <script src="vendor/protomaps-basemaps.js"></script>
 <script src="eta.js"></script>
@@ -166,8 +165,8 @@
     <div class="dim" id="wp-hover"></div>
   </section>
 </div>
-<script>
-"use strict";
+<script type="module">
+import * as maplibregl from "./vendor/maplibre-gl.mjs";
 
 // All of these servers serve standard 256px tiles; MapLibre's raster source
 // defaults to a 512px tileSize when none is given, which stretches every
@@ -484,15 +483,10 @@ function bindTargetPicking() {
   });
   map.on("mouseenter", "wp_dots", () => { map.getCanvas().style.cursor = "pointer"; });
   map.on("mouseleave", "wp_dots", () => { map.getCanvas().style.cursor = ""; });
-  // Right-click, or long-press on touch screens: target that point.
+  // Right-click, or long-press on touch screens (MapLibre fires contextmenu for
+  // both): target that point.
   const pointAt = (lngLat) => setTarget({ mode: "point", lat: lngLat.lat, lon: lngLat.lng, name: "Point" });
   map.on("contextmenu", (e) => pointAt(e.lngLat));
-  let pressTimer = null;
-  map.on("touchstart", (e) => {
-    clearTimeout(pressTimer);
-    if (e.originalEvent.touches.length === 1) pressTimer = setTimeout(() => pointAt(e.lngLat), 700);
-  });
-  for (const ev of ["touchend", "touchmove", "touchcancel"]) map.on(ev, () => clearTimeout(pressTimer));
 }
 
 // Freshness: the SSE stream re-sends the latest stored fix every few seconds,

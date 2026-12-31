@@ -89,6 +89,9 @@ def test_bad_map_center_falls_back_to_world_view(client, monkeypatch, center, zo
 @pytest.mark.parametrize(
     "path",
     [
+        "/vendor/maplibre-gl.mjs",
+        "/vendor/maplibre-gl-worker.mjs",
+        "/vendor/maplibre-gl.css",
         "/vendor/pmtiles.js",
         "/vendor/protomaps-basemaps.js",
         "/vendor/sprites/light.json",
